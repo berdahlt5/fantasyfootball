@@ -591,62 +591,152 @@ function leagueMarkup(g){
  return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise leaders</h2><p>'+esc(g.name)+' · '+contexts.filter(c=>c.regularComplete).length+' completed regular season(s) loaded</p></div></div><div class="tc-leaders tc-record-leaders tc-career-leaders">'+["record","allPoints","playoff"].map(type=>leaderMarkup(type,leaders[type])).join("")+'</div><div class="tc-leaders tc-record-leaders tc-scoring-leaders">'+["playerPoints","seasonPoints","weekPoints","trader"].map(type=>leaderMarkup(type,leaders[type])).join("")+'</div>'+(incomplete?'<p class="tc-sub">Records reflect available history; weekly or trade data may still be loading or incomplete.</p>':'')+'</section><section class="tc-section"><div class="tc-heading"><div><h2>League champions &amp; awards</h2><p>Newest season first</p></div></div><div class="tc-years">'+g.seasons.map(l=>{let ctx=state.contexts.get(String(l.league_id));return ctx?seasonMarkup(ctx,g):'<div class="tc-empty">'+esc(l.season)+' · '+(state.errors.has(String(l.league_id))?"History unavailable. Reload to retry.":"Loading season…")+'</div>'}).join("")+'</div></section>';
 }
 function repBadge(reputation){return '<span class="tc-reputation tc-rep-'+reputation.style+'">'+esc(reputation.label)+'</span>';}
+// A timeline is ordered by fantasy season, then by NFL week / offseason date.
+function eventTimestamp(value){
+ const n=Number(value);if(!Number.isFinite(n)||n<=0)return 0;
+ return n<1e12?n*1000:n;
+}
+function dateLabel(timestamp){
+ return timestamp?new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"America/New_York"}).format(new Date(timestamp)):"";
+}
+function transactionTiming(tx,year){
+ const timestamp=eventTimestamp(tx.status_updated)||eventTimestamp(tx.created);
+ const date=timestamp?new Date(timestamp):null;
+ const off=tx.week<=0||(date&&date.getUTCFullYear()===year&&date.getUTCMonth()<=7);
+ const week=off?0:Math.max(1,num(tx.week));
+ return {order:week?week+.1:-.5,timestamp,label:[dateLabel(timestamp),week?"Week "+week:"Offseason"].filter(Boolean).join(" · "),week};
+}
+function timelineSeasonScores(c){
+ const scores=new Map();
+ if(!c.matchupsOK)return scores;
+ for(const [week,rows] of c.matchups){
+  if(week>c.through)continue;
+  const seen=new Map();
+  for(const m of arr(rows))for(const [id,raw] of Object.entries(m.players_points||{})){
+   if(id==="0"||/^[A-Z]{2,3}$/.test(id)||raw==null||!Number.isFinite(Number(raw)))continue;
+   if(!seen.has(id)||num(raw)>seen.get(id))seen.set(id,num(raw));
+  }
+  for(const [id,value] of seen)scores.set(id,(scores.get(id)||0)+value);
+ }
+ return scores;
+}
+function pickupProduction(c,team,id,afterWeek){
+ let points=0,starts=0,peak=0,observed=0;
+ if(!c.matchupsOK)return {points,starts,peak,observed};
+ for(let w=Math.max(1,afterWeek+1);w<=c.through;w++){
+  const match=arr(c.matchups.get(w)).find(m=>String(m.roster_id)===team.id);
+  if(!match||!arr(match.players).map(String).includes(id))break;
+  const value=match.players_points?.[id];if(value==null||!Number.isFinite(Number(value)))continue;
+  observed++;points+=num(value);peak=Math.max(peak,num(value));
+  if(arr(match.starters).map(String).includes(id))starts++;
+ }
+ return {points,starts,peak,observed};
+}
+function sortTimelineEvents(a,b){return a.order-b.order||((a.timestamp||0)&&(b.timestamp||0)?a.timestamp-b.timestamp:0)||(a.sequence??0)-(b.sequence??0);}
 function franchiseTimeline(contexts,owner,players={}){
  const history=contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season)),grades=ownerTradeGrades(history,owner,players),seasons=[];
  for(let i=0;i<history.length;i++){
   const c=history[i],year=num(c.league.season),team=c.teams.find(t=>t.owner===owner);if(!team)continue;
   const prior=history[i-1],wasHere=prior?.teams.some(t=>t.owner===owner),events=[];
-  const add=(kind,title,detail,order=0)=>events.push({kind,title,detail,order});
+  const add=(kind,title,detail,timing={})=>events.push({kind,title,detail,order:timing.order??-2,timestamp:timing.timestamp||0,label:timing.label||"",sequence:timing.sequence??events.length});
   if(!wasHere){
    const adjacent=prior&&num(prior.league.season)===year-1&&String(c.league.previous_league_id)===String(prior.league.league_id);
    const former=adjacent?prior.teams.find(t=>t.id===team.id&&t.owner&&t.owner!==owner):null;
    const oldPlayers=new Set(former?.rosterPlayers||[]),overlap=(team.rosterPlayers||[]).filter(id=>oldPlayers.has(id)).length;
    const sameRoster=former&&overlap>=4&&overlap>=.35*Math.min(oldPlayers.size,team.rosterPlayers.length);
-   if(sameRoster)add("ownership","Likely franchise takeover","Previous season's roster was managed by "+former.name+". Roster continuity suggests a takeover.",0);
-   else if(!prior&&!c.league.previous_league_id)add("ownership","League's first season","Recorded as an owner in the inaugural league season.",0);
-   else add("ownership","Owner first recorded",adjacent?"Newly recorded in this season; exact takeover date unavailable.":"First available appearance in league history.",0);
+   if(sameRoster)add("ownership","Likely franchise takeover","Previous season's roster was managed by "+former.name+". Roster continuity suggests a takeover.");
+   else if(!prior&&!c.league.previous_league_id)add("ownership","League's first season","Recorded as an owner in the inaugural league season.");
+   else add("ownership","Owner first recorded",adjacent?"Newly recorded in this season; exact takeover date unavailable.":"First available appearance in league history.");
   }
-  if(c.historyTxOK){
-   const trades=[];
-   for(const tx of uniqueTransactions(c)){
-    if(tx.type!=="trade")continue;
-    const got=[],sent=[];let first=false;
-    for(const [id,dest] of Object.entries(tx.adds||{})){if(String(dest)===team.id)got.push(playerName(id,players));else if(String(tx.drops?.[id])===team.id)sent.push(playerName(id,players));}
-    for(const pick of arr(tx.draft_picks)){
-     const name=pick.season+" R"+pick.round+" pick";
-     if(String(pick.owner_id)===team.id){got.push(name);if(num(pick.round)===1)first=true;}
-     if(String(pick.previous_owner_id)===team.id){sent.push(name);if(num(pick.round)===1)first=true;}
-    }
-    if(!got.length||!sent.length)continue;
-    const grade=grades.results.find(r=>r.year===year&&r.id===tx.transaction_id);
-    const magnitude=grade?Math.abs(grade.score):0;
-    if(first||got.length+sent.length>=4||magnitude>=25)trades.push({tx,got,sent,grade,priority:(first?100:0)+magnitude+got.length+sent.length});
+  // Include every first-round pick, plus standout later picks based on actual season production.
+  const seasonScores=timelineSeasonScores(c);
+  for(const {draft,picks} of arr(c.drafts)){
+   if(String(draft.type).toLowerCase()==="auction")continue;
+   const pool=arr(picks).filter(p=>p.player_id&&num(p.pick_no)>0&&!p.is_keeper);
+   const sortedScores=pool.map(p=>seasonScores.get(String(p.player_id))||0).sort((a,b)=>b-a);
+   const threshold=Math.max(50,sortedScores[Math.max(0,Math.ceil(sortedScores.length*.25)-1)]||0);
+   const selected=pool.filter(p=>(p.picked_by?String(p.picked_by):c.byId.get(String(p.roster_id))?.owner)===owner);
+   const firsts=selected.filter(p=>num(p.round)===1);
+   const standouts=selected.filter(p=>num(p.round)>1&&c.matchupsOK&&(seasonScores.get(String(p.player_id))||0)>=threshold).sort((a,b)=>(seasonScores.get(String(b.player_id))||0)-(seasonScores.get(String(a.player_id))||0)).slice(0,2);
+   const timestamp=eventTimestamp(draft.start_time)||eventTimestamp(draft.last_picked);
+   for(const p of [...firsts,...standouts].sort((a,b)=>num(a.pick_no)-num(b.pick_no))){
+    const id=String(p.player_id),score=seasonScores.get(id),round=num(p.round);
+    const detail="Round "+round+" · Pick "+p.pick_no+(score!=null&&c.matchupsOK?" · "+fixed(score)+" season pts recorded in league":"");
+    add("draft",(round===1?"First-round pick: ":"Standout draft pick: ")+playerName(id,players,p.metadata),detail,{order:-.5,timestamp,label:[dateLabel(timestamp),"Draft"].filter(Boolean).join(" · "),sequence:num(p.pick_no)});
    }
-   trades.sort((a,b)=>b.priority-a.priority).slice(0,3).forEach(x=>add("trade","Major trade","Received "+x.got.join(", ")+" · Sent "+x.sent.join(", ")+(x.grade?" · "+(x.grade.score>=0?"+":"")+fixed(x.grade.score)+" net starter pts":""),Math.min(90,Math.max(1,num(x.tx.week)))));
   }
+  // Rank notable transactions for display, then restore their chronological sequence.
+  const transactions=uniqueTransactions(c).map((tx,sequence)=>({...tx,timing:{...transactionTiming(tx,year),sequence}})).sort((a,b)=>sortTimelineEvents(a.timing,b.timing));
+  const trades=[];
+  for(const tx of transactions){
+   if(tx.type!=="trade")continue;
+   const got=[],sent=[];let first=false;
+   for(const [id,dest] of Object.entries(tx.adds||{})){if(String(dest)===team.id)got.push(playerName(id,players));else if(String(tx.drops?.[id])===team.id)sent.push(playerName(id,players));}
+   for(const pick of arr(tx.draft_picks)){
+    const name=pick.season+" R"+pick.round+" pick";
+    if(String(pick.owner_id)===team.id){got.push(name);if(num(pick.round)===1)first=true;}
+    if(String(pick.previous_owner_id)===team.id){sent.push(name);if(num(pick.round)===1)first=true;}
+   }
+   if(!got.length||!sent.length)continue;
+   const grade=grades.results.find(r=>r.year===year&&r.id===tx.transaction_id),partial=grades.partial.find(r=>r.year===year&&r.id===tx.transaction_id);
+   const magnitude=Math.abs((grade||partial)?.score||0);
+   if(first||got.length+sent.length>=4||magnitude>=25)trades.push({tx,got,sent,grade,partial,priority:(first?100:0)+magnitude+got.length+sent.length});
+  }
+  const majorTrades=trades.sort((a,b)=>b.priority-a.priority).slice(0,3);
+  for(const x of majorTrades){
+   const impact=x.grade?" · "+(x.grade.score>=0?"+":"")+fixed(x.grade.score)+" net starter pts":x.partial?" · "+(x.partial.score>=0?"+":"")+fixed(x.partial.score)+" observed player pts (partial grade)":"";
+   add("trade","Major trade","Received "+x.got.join(", ")+" · Sent "+x.sent.join(", ")+impact,x.tx.timing);
+  }
+  const pickups=[];
+  for(let k=0;k<transactions.length;k++){
+   const tx=transactions[k];if(tx.type!=="waiver"&&tx.type!=="free_agent")continue;
+   for(const [id,dest] of Object.entries(tx.adds||{})){
+    if(String(dest)!==team.id||id==="0")continue;
+    const production=pickupProduction(c,team,id,tx.timing.week);
+    // A pickup later included in a major trade counts even if it never started.
+    const nextMove=transactions.slice(k+1).find(t=>String(t.drops?.[id])===team.id||String(t.adds?.[id])===team.id);
+    const trade=nextMove?.type==="trade"&&String(nextMove.drops?.[id])===team.id?trades.find(x=>x.tx===nextMove):null;
+    if(!trade&&production.points<20&&production.starts<3&&production.peak<12)continue;
+    const faab=tx.settings?.waiver_bid;const cost=faab!=null&&Number.isFinite(Number(faab))?"$"+num(faab)+" FAAB":"";
+    const stats=production.observed?[fixed(production.points)+" rostered pts",production.starts+" start"+(production.starts===1?"":"s")]:[];
+    const detail=[cost,...stats,trade?"Later included in a major trade":""].filter(Boolean).join(" · ");
+    pickups.push({tx,id,detail,trade,priority:(trade?1000:0)+production.points+production.peak+5*production.starts});
+   }
+  }
+  // Keep the best few pickups, including any that are relevant to a displayed major trade.
+  const retained=pickups.sort((a,b)=>b.priority-a.priority).filter((x,i)=>i<3||(x.trade&&majorTrades.includes(x.trade)));
+  for(const x of retained)add("waiver",(x.tx.type==="waiver"?"Waiver pickup: ":"Free-agent pickup: ")+playerName(x.id,players),x.detail,x.tx.timing);
   if(team.games){
    const scoringRank=c.teams.slice().sort((a,b)=>b.pf-a.pf).findIndex(t=>t.id===team.id)+1;
-   add("season",c.regularComplete?"Regular season finish":"Season to date",team.w+"–"+team.l+(team.t?"–"+team.t:"")+" · #"+scoringRank+" in scoring",100);
+   add("season",c.regularComplete?"Regular season finish":"Season to date",team.w+"–"+team.l+(team.t?"–"+team.t:"")+" · #"+scoringRank+" in scoring",{order:c.regularComplete?c.last+.8:c.through+.8,label:"Week "+(c.regularComplete?c.last:c.through)});
   }
-  if(c.regularComplete&&c.br.qualified.size)add("playoff",c.br.qualified.has(team.id)?"Playoff berth":"Missed playoffs","",101);
+  if(c.regularComplete&&c.br.qualified.size)add("playoff",c.br.qualified.has(team.id)?"Playoff berth":"Missed playoffs","",{order:c.last+.9,label:"End of regular season"});
   for(const match of c.bracket||[]){
    if(String(match.l)!==team.id||match.w==null||!c.postMatchups)continue;
    const opponent=c.byId.get(String(match.w));if(!opponent)continue;
-   let own=0,other=0,n=0;
-   for(const [,rows] of c.postMatchups){
+   let own=0,other=0,n=0,lastWeek=0;
+   for(const [week,rows] of c.postMatchups){
     const a=rows.find(m=>String(m.roster_id)===team.id),b=rows.find(m=>String(m.roster_id)===opponent.id);
     if(!a||!b||a.matchup_id==null||a.matchup_id!==b.matchup_id)continue;
     const pa=a.custom_points??a.points,pb=b.custom_points??b.points;
     if(pa==null||pb==null||!Number.isFinite(Number(pa))||!Number.isFinite(Number(pb))||(!num(pa)&&!num(pb)))continue;
-    own+=num(pa);other+=num(pb);n++;
+    own+=num(pa);other+=num(pb);n++;lastWeek=Math.max(lastWeek,week);
    }
-   if(n&&other>own&&other-own<=5)add("heartbreak","Heartbreaking playoff loss","Lost to "+opponent.name+" by "+fixed(other-own,2)+" pts ("+fixed(own,2)+"–"+fixed(other,2)+").",102);
+   if(n&&other>own&&other-own<=5)add("heartbreak","Heartbreaking playoff loss","Lost to "+opponent.name+" by "+fixed(other-own,2)+" pts ("+fixed(own,2)+"–"+fixed(other,2)+").",{order:lastWeek+.75,label:"Week "+lastWeek});
   }
   const finish=c.br.placements.get(team.id);
-  if(c.br.champion&&finish!=null)add(finish===1?"title":"playoff",finish===1?"League champion":finish===2?"Championship finalist":"Playoff finish: #"+finish,"",103);
-  if(events.length)seasons.push({year,events:events.sort((a,b)=>a.order-b.order)});
+  if(c.br.champion&&finish!=null){
+   const finalMatch=arr(c.bracket).find(m=>num(m.p)===1&&m.w!=null&&m.l!=null);
+   let finalWeek=0;
+   for(const [week,rows] of (c.postMatchups||[])){
+    const a=rows.find(m=>String(m.roster_id)===String(finalMatch?.w)),b=rows.find(m=>String(m.roster_id)===String(finalMatch?.l));
+    if(a&&b&&a.matchup_id!=null&&a.matchup_id===b.matchup_id&&(num(a.custom_points??a.points)||num(b.custom_points??b.points)))finalWeek=Math.max(finalWeek,week);
+   }
+   add(finish===1?"title":"playoff",finish===1?"League champion":finish===2?"Championship finalist":"Playoff finish: #"+finish,"",{order:finalWeek?finalWeek+.9:19,label:finalWeek?"Week "+finalWeek:"Postseason"});
+  }
+  if(events.length)seasons.push({year,events:events.sort(sortTimelineEvents)});
  }
- return seasons.reverse();
+ return seasons;
 }
 const timelineDialog=$("franchiseTimelineDialog");
 let timelineOwner=null;
@@ -656,7 +746,7 @@ function showTimeline(){
  $("franchiseTimelineTitle").textContent=name;
  $("franchiseTimelineLeague").textContent=g.name+" · Franchise timeline";
  const years=franchiseTimeline(contexts,timelineOwner,state.players);
- $("franchiseTimelineContent").innerHTML=years.length?years.map(y=>'<section class="tc-timeline-year"><h3>'+y.year+'</h3><div class="tc-timeline-events">'+y.events.map(e=>'<article class="tc-timeline-event tc-event-'+e.kind+'"><span class="tc-event-mark" aria-hidden="true"></span><div><strong>'+esc(e.title)+'</strong>'+(e.detail?'<p>'+esc(e.detail)+'</p>':'')+'</div></article>').join("")+'</div></section>').join(""):'<p class="tc-empty">No franchise history available yet.</p>';
+ $("franchiseTimelineContent").innerHTML=years.length?years.map(y=>'<section class="tc-timeline-year"><h3>'+y.year+'</h3><div class="tc-timeline-events">'+y.events.map(e=>'<article class="tc-timeline-event tc-event-'+e.kind+'"><span class="tc-event-mark" aria-hidden="true"></span><div>'+(e.label?'<span class="tc-event-time">'+esc(e.label)+'</span>':'')+'<strong>'+esc(e.title)+'</strong>'+(e.detail?'<p>'+esc(e.detail)+'</p>':'')+'</div></article>').join("")+'</div></section>').join(""):'<p class="tc-empty">No franchise history available yet.</p>';
 }
 function suiteMarkup(g){
  if(!g)return '<div class="tc-empty">No league selected.</div>';

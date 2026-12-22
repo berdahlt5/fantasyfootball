@@ -7,7 +7,7 @@
 <title>Fantasy Assistant · Owner Suite</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('fantasyUiTheme')||'light'}catch(e){}</script>
 <link rel="stylesheet" href="./app-shell.css">
-<link rel="stylesheet" href="./trophy-case.css?v=9">
+<link rel="stylesheet" href="./trophy-case.css?v=10">
 </head>
 <body class="trophy-page" data-clubhouse-page="suite">
 <main class="shell">
@@ -33,6 +33,7 @@
 <p><strong>Trade reputation:</strong> Master Fleecer and Fleece Magnet require at least three fully graded trades, at least 70% positive or negative results respectively, and consistent net starter-point impact. Stingy: fewer than 1.5 trades per season. Average: all others, including limited graded history.</p>
 <p><strong>Trade preference:</strong> 60% or more of received assets are picks or players; otherwise Mixed. No trades = no preference.</p>
 <p><strong>Franchise direction:</strong> latest played season's record, points-for rank and playoff status. Contender: both scoring and record in playoff range (or qualified and scoring in range); Borderline: one in range, qualified, or both just outside; otherwise Rebuilding. This is a results-based estimate, not a judgment of owner intent or a roster projection.</p>
+<p><strong>Timeline:</strong> first-round picks and up to two standout later picks per draft (top quartile of recorded season scoring and at least 50 points). Major pickups use rostered points in subsequent weeks, starts, breakout weeks or involvement in a significant trade. Dates reflect recorded transaction or draft timing; results use fantasy weeks.</p>
 </div></details>
 </main>
 <dialog id="trophyRankDialog" class="tc-rank-dialog" aria-labelledby="trophyRankTitle">
@@ -51,10 +52,10 @@
 </dialog>
 <dialog id="franchiseTimelineDialog" class="tc-rank-dialog tc-timeline-dialog" aria-labelledby="franchiseTimelineTitle">
  <div class="tc-rank-header"><div><p id="franchiseTimelineLeague" class="tc-kicker"></p><h2 id="franchiseTimelineTitle"></h2></div><button type="button" class="tc-rank-close" aria-label="Close timeline">×</button></div>
- <div class="tc-rank-intro"><p>Recorded history · Major trades and playoff milestones. Takeovers are inferred only where roster continuity supports them.</p></div>
+ <div class="tc-rank-intro"><p>Oldest to newest · Key draft picks, acquisitions, trades and season milestones. Dates are shown where recorded; takeovers are inferred from roster continuity.</p></div>
  <div id="franchiseTimelineContent" class="tc-rank-list tc-timeline-content" tabindex="0"></div>
 </dialog>
 <script src="./app-shell.js?v=clubhouse1"></script>
-<script src="./trophy-case.js?v=9"></script>
+<script src="./trophy-case.js?v=10"></script>
 </body>
 </html>
