@@ -118,6 +118,7 @@
         ${link("index.html","Owner Dashboard","index.html",current)}
         ${link("schedule-tool.html","Game Day Hub","schedule-tool.html",current)}
         ${link("team-rankings.html","Rankings","team-rankings.html",current)}
+        ${link("trophy-case.html","Trophy Case","trophy-case.html",current)}
         ${link("crunchtime.html","Crunch Time","crunchtime.html",current)}
         <details class="app-more">
           <summary class="${moreActive?"active":""}">More</summary>
