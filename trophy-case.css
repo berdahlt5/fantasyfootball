@@ -242,3 +242,83 @@ html[data-theme=dark] .tc-rep-gold{color:#f4d997}
 .trophy-page button.tc-tier-team{font:inherit;font-size:.77rem;text-align:left;color:var(--app-text);cursor:pointer;padding:5px 9px;background:var(--app-surface-subtle);min-height:0;white-space:normal}
 .trophy-page button.tc-tier-team:hover,.trophy-page button.tc-tier-team:focus-visible{border-color:#9298dc;outline-offset:2px;background:var(--app-surface)}
 @media(max-width:660px){.trophy-page button.tc-tier-team{font-size:.7rem;padding:4px 6px}}
+
+/* League Clubhouse · franchise suite */
+.tc-control [hidden]{display:none!important}
+.tc-career-leaders{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.tc-scoring-leaders{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tc-suite-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.tc-suite-card{padding:19px;display:flex;flex-direction:column;gap:15px;min-width:0}
+.tc-suite-head{display:flex;align-items:center;gap:12px;min-width:0}
+.tc-suite-head .tc-avatar{width:49px;height:49px;flex:0 0 49px;border-radius:15px}
+.tc-suite-head h3{color:var(--app-heading);font-size:1.08rem;line-height:1.2;margin:0 0 3px;overflow-wrap:anywhere}
+.tc-suite-tier{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--app-border);border-radius:11px;padding:11px 12px;background:var(--app-surface-subtle)}
+.tc-suite-tier span,.tc-suite-metric span{font-size:.69rem;font-weight:700;color:var(--app-muted)}
+.tc-suite-tier strong{font-weight:900;font-size:.86rem}
+.tc-suite-tier.tier-0{background:linear-gradient(130deg,#dfbd6550,#f5deb423);border-color:#b68e4370;color:#986814}
+.tc-suite-tier.tier-1{background:linear-gradient(120deg,#68bbf328,#8173ef35);border-color:#888ce54d;color:var(--app-heading)}
+.tc-suite-tier.tier-3{background:#d6986521;color:#985c2b}
+.tc-suite-tier.tier-4{background:#bd687a1e;color:#a74862}
+html[data-theme=dark] .tc-suite-tier.tier-0{color:#f4d997}
+html[data-theme=dark] .tc-suite-tier.tier-3{color:#f0bd91}
+html[data-theme=dark] .tc-suite-tier.tier-4{color:#eab5c9}
+.tc-suite-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tc-suite-metric{display:flex;flex-direction:column;padding:11px 12px;gap:4px;border:1px solid var(--app-border);background:var(--app-surface-subtle);border-radius:11px;min-width:0}
+.tc-suite-metric strong{font-size:1.25rem;font-weight:900;color:var(--app-heading);font-variant-numeric:tabular-nums}
+.tc-suite-detail{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tc-suite-detail>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.tc-suite-detail .tc-reputation{font-size:.76rem;padding:5px 8px;border-radius:8px;line-height:1.25}
+.tc-suite-detail p{margin:0}
+.tc-suite-link{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:var(--app-heading);font-size:.81rem;font-weight:800;border-top:1px solid var(--app-border);padding-top:13px;text-decoration:none}
+.tc-suite-link:hover{text-decoration:underline}
+@media(max-width:1100px) and (min-width:801px){.tc-scoring-leaders,.tc-career-leaders{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.tc-career-leaders,.tc-scoring-leaders{grid-template-columns:1fr}}
+.tc-suite-card .tc-timeline-button{font:inherit;font-size:.81rem;font-weight:800;text-align:left;background:transparent;border:0;border-top:1px solid var(--app-border);border-radius:0;padding:12px 0 0;margin:0;color:var(--app-heading);cursor:pointer;min-height:0}
+.tc-timeline-content{padding:8px 20px 20px!important}
+.tc-timeline-year{margin:12px 0 20px}
+.tc-timeline-year h3{font-size:1.2rem;color:var(--app-heading);margin:0 0 12px}
+.tc-timeline-events{display:grid;gap:0;padding-left:6px}
+.tc-timeline-event{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:0 0 15px}
+.tc-timeline-event:not(:last-child):before{position:absolute;content:"";width:1px;background:var(--app-border);left:9px;top:12px;bottom:0}
+.tc-event-mark{position:relative;width:12px;height:12px;margin:4px;border-radius:100%;background:#8298c4;border:2px solid var(--app-surface);box-shadow:0 0 0 1px #8298c4}
+.tc-event-title .tc-event-mark{background:#c9a24c;box-shadow:0 0 0 1px #c9a24c}
+.tc-event-trade .tc-event-mark{background:#9479df;box-shadow:0 0 0 1px #9479df}
+.tc-event-heartbreak .tc-event-mark{background:#d17586;box-shadow:0 0 0 1px #d17586}
+.tc-event-playoff .tc-event-mark{background:#56a58b;box-shadow:0 0 0 1px #56a58b}
+.tc-timeline-event strong{font-size:.9rem;color:var(--app-heading)}
+.tc-timeline-event p{font-size:.8rem;color:var(--app-muted);line-height:1.45;margin:3px 0 0}
+
+/* Collectible glass franchise cards: both sides share the same card frame. */
+.tc-suite-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:19px;align-items:stretch}
+.tc-sports-card{position:relative;padding:10px;gap:9px;overflow:hidden;border-radius:23px;border:1px solid #9faee875;background:linear-gradient(140deg,#eef2ffc9,#b9c7f34f 42%,#e0dbfa83 64%,#d8ecff9c);box-shadow:0 12px 29px #5965a01b,inset 0 1px 1px #ffffffc4,inset 0 -1px 1px #a8b6e299}
+html[data-theme=dark] .tc-sports-card{background:linear-gradient(150deg,#29334fcf,#151d36e8 46%,#342952bc 72%,#1a2d46d4);border-color:#8c92c74e;box-shadow:0 12px 26px #0004,inset 0 1px 1px #abb6fa32}
+.tc-card-perspective{perspective:1300px;min-width:0;flex:1}
+.tc-card-rotator{display:grid;grid-template-columns:minmax(0,1fr);transform-style:preserve-3d;transition:transform .55s cubic-bezier(.22,.68,.3,1)}
+.tc-sports-card.is-flipped .tc-card-rotator{transform:rotateY(180deg)}
+.tc-card-face{grid-area:1/1;min-width:0;padding:11px;display:flex;flex-direction:column;gap:11px;border:1px solid #9ba8de66;border-radius:15px;background:linear-gradient(135deg,#ffffff93,#d9e0fb77 55%,#e6f3fd72);backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+html[data-theme=dark] .tc-card-face{background:linear-gradient(140deg,#263450f2,#24233eeb 53%,#162c43d4);border-color:#9da7e83d}
+.tc-card-back{transform:rotateY(180deg);justify-content:space-between}
+.tc-card-hero{border-radius:10px;position:relative;overflow:hidden;text-align:center;padding:10px 10px 13px;min-height:175px;display:flex;flex-direction:column;align-items:center;gap:8px;background:radial-gradient(ellipse at 50% 43%,#b8cfff9e 0%,transparent 57%),repeating-linear-gradient(115deg,transparent 0 14px,#ffffff18 14px 15px),linear-gradient(133deg,#7d96d667,#b4a5eed1 55%,#8ad3ed70);border:1px solid #fbfbff78;box-shadow:inset 0 0 27px #edf3ff75}
+html[data-theme=dark] .tc-card-hero{background:radial-gradient(ellipse at 50% 43%,#6478d16b,transparent 60%),repeating-linear-gradient(115deg,transparent 0 14px,#d7ddff0d 14px 15px),linear-gradient(133deg,#28446c,#51416f 55%,#23536a);border-color:#a1bae847;box-shadow:inset 0 0 28px #0c17294d}
+.tc-card-eyebrow{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;text-transform:uppercase;letter-spacing:.08em;gap:8px;font-size:.56rem;font-weight:900;color:var(--app-heading)}
+.tc-card-eyebrow span{font-size:.51rem;opacity:.78}
+.tc-card-portrait{position:relative;display:grid;place-items:center;width:90px;height:90px;border-radius:24px;background:linear-gradient(150deg,#fff9,#b8c8ef5e,#949bdd5b);border:1px solid #ffffffb5;box-shadow:0 9px 20px #3b427049,inset 0 1px 1px #fff}
+.tc-card-portrait .tc-avatar{width:76px;height:76px;border-radius:18px;font-size:2.2rem;box-shadow:none}
+.tc-card-name{width:100%;min-height:39px}
+.tc-card-name h3,.tc-card-back-head h3{font-size:1.12rem;font-weight:900;line-height:1.15;letter-spacing:-.025em;color:var(--app-heading);margin:0;overflow-wrap:anywhere}
+.tc-card-name span{font-size:.72rem;color:var(--app-muted);font-weight:700}
+.tc-card-face .tc-suite-metrics{gap:7px}
+.tc-card-face .tc-suite-metric{padding:9px 10px;background:#ffffff3d;border-color:#8895cb43}
+html[data-theme=dark] .tc-card-face .tc-suite-metric{background:#111b2c51;border-color:#8d9bd136}
+.tc-card-face .tc-suite-metric strong{font-size:1.08rem;overflow-wrap:anywhere}
+.tc-card-direction{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:2px}
+.tc-card-direction .tc-reputation{font-size:.7rem;padding:5px 8px}
+.tc-card-back-head{display:flex;align-items:center;gap:10px;padding:5px 0}
+.tc-card-back-head .tc-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:13px}
+.tc-card-back .tc-suite-detail{padding-top:9px;border-top:1px solid var(--app-border)}
+.trophy-page .tc-card-flip{display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;min-height:34px;border:1px solid #8b92d76e;border-radius:10px;background:linear-gradient(130deg,#8cbdea43,#b4a2ee42);font:inherit;font-size:.75rem;font-weight:850;color:var(--app-heading);cursor:pointer}
+.tc-flip-mark{font-size:1.1rem;line-height:1}
+.tc-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 4px 4px}
+.tc-card-actions .tc-suite-link,.tc-card-actions .tc-timeline-button{border:0;padding:7px 1px;margin:0;font-size:.7rem;min-width:0;gap:4px}
+.tc-card-actions .tc-timeline-button{justify-content:space-between}
+@media(prefers-reduced-motion:reduce){.tc-card-rotator{transition:none}}

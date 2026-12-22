@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fantasy Assistant · Owner Suite</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('fantasyUiTheme')||'light'}catch(e){}</script>
+<link rel="stylesheet" href="./app-shell.css">
+<link rel="stylesheet" href="./trophy-case.css?v=9">
+</head>
+<body class="trophy-page" data-clubhouse-page="suite">
+<main class="shell">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">FA</div><div><h1>Owner Suite</h1><p class="subtitle">Franchise history, trade identity and current direction</p></div></div>
+  <div class="header-actions"><span class="status-pill" id="trophyStatus" role="status">Ready</span></div>
+</header>
+<div class="tc-control tc-glass">
+  <form id="trophyForm" class="tc-account"><label for="trophyUsername">Sleeper username</label><input id="trophyUsername" value="tommyberdahl" autocomplete="off" required><button class="primary" type="submit">Load history</button></form>
+  <div class="tc-segments" role="group" aria-label="Trophy case view" hidden>
+    <button id="leagueTab" type="button" aria-pressed="true">League awards</button>
+    <button id="ownerTab" type="button" aria-pressed="false">Owner trophy case</button>
+  </div>
+  <div class="tc-league-control" id="leagueControl" hidden><label for="trophyLeague">League</label><select id="trophyLeague"></select></div>
+  <div class="tc-league-control tc-owner-control" id="ownerControl" hidden><label for="trophyOwner">Owner</label><select id="trophyOwner"></select></div>
+</div>
+<div id="trophyError" class="tc-alert" role="alert" hidden></div>
+<div id="trophyProgress" class="tc-progress" role="status" aria-live="polite">Loading league history…</div>
+<div id="trophyContent" aria-live="polite"></div>
+<details class="tc-method tc-glass"><summary>Franchise rating criteria</summary><div class="tc-method-body">
+<p><strong>Career statistics:</strong> completed regular seasons; playoff appearances from available winners brackets. Championships require a completed title game. Points ranking is cumulative actual points. Starter efficiency is cumulative actual points divided by Max PF where available; best season is highest regular-season win percentage.</p>
+<p><strong>Hall of Fame:</strong> two championships, or one title across at least three completed postseasons with a career win rate of at least 65% and at least two completed playoff appearances. Pro Bowl: a title, a 57% career win rate with a playoff appearance, or a 65% career win rate. Other tiers use career win rate and playoff performance (65% / 35%); Average at 43%, Practice Squad at 30%, below that Pee Wee League. Teams with no completed regular season are unranked.</p>
+<p><strong>Trade reputation:</strong> Master Fleecer and Fleece Magnet require at least three fully graded trades, at least 70% positive or negative results respectively, and consistent net starter-point impact. Stingy: fewer than 1.5 trades per season. Average: all others, including limited graded history.</p>
+<p><strong>Trade preference:</strong> 60% or more of received assets are picks or players; otherwise Mixed. No trades = no preference.</p>
+<p><strong>Franchise direction:</strong> latest played season's record, points-for rank and playoff status. Contender: both scoring and record in playoff range (or qualified and scoring in range); Borderline: one in range, qualified, or both just outside; otherwise Rebuilding. This is a results-based estimate, not a judgment of owner intent or a roster projection.</p>
+</div></details>
+</main>
+<dialog id="trophyRankDialog" class="tc-rank-dialog" aria-labelledby="trophyRankTitle">
+ <div class="tc-rank-header">
+  <div><p id="trophyRankLeague" class="tc-kicker"></p><h2 id="trophyRankTitle"></h2></div>
+  <button id="trophyRankClose" type="button" class="tc-rank-close" aria-label="Close rankings">×</button>
+ </div>
+ <div class="tc-rank-intro">
+  <p id="trophyRankNotes"></p>
+  <div id="trophyRankSwitch" class="tc-segments tc-rank-switch" role="group" aria-label="Scoring ranking scope" hidden>
+   <button type="button" data-scope="best" aria-pressed="true">Best per franchise</button><button type="button" data-scope="all" aria-pressed="false">All results</button>
+  </div>
+  <p id="trophyRankSummary" class="tc-sub" role="status"></p>
+ </div>
+ <div id="trophyRankList" class="tc-rank-list" tabindex="0" aria-label="Ranked results"></div>
+</dialog>
+<dialog id="franchiseTimelineDialog" class="tc-rank-dialog tc-timeline-dialog" aria-labelledby="franchiseTimelineTitle">
+ <div class="tc-rank-header"><div><p id="franchiseTimelineLeague" class="tc-kicker"></p><h2 id="franchiseTimelineTitle"></h2></div><button type="button" class="tc-rank-close" aria-label="Close timeline">×</button></div>
+ <div class="tc-rank-intro"><p>Recorded history · Major trades and playoff milestones. Takeovers are inferred only where roster continuity supports them.</p></div>
+ <div id="franchiseTimelineContent" class="tc-rank-list tc-timeline-content" tabindex="0"></div>
+</dialog>
+<script src="./app-shell.js?v=clubhouse1"></script>
+<script src="./trophy-case.js?v=9"></script>
+</body>
+</html>

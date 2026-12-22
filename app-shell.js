@@ -112,21 +112,14 @@
     const status = actions.querySelector(".status-pill");
     if (status) status.remove();
     const current = currentPage();
-    const moreActive = ["lineup-assistant.html","waiver-wire-agent.html"].includes(current);
+    const toolPages = [["schedule-tool.html","Game Day Hub"],["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
+    const clubhousePages = [["trophy-case.html","Trophy Case"],["owner-suite.html","Owner Suite"]];
+    const menu = (label, pages) => `<details class="app-more"><summary class="${pages.some(([page])=>page===current)?"active":""}">${label}</summary><div class="app-more-menu">${pages.map(([page,name])=>`<a href="./${page}"${page===current?' aria-current="page"':''}>${name}</a>`).join("")}</div></details>`;
     actions.innerHTML = `
       <nav class="app-nav" aria-label="Primary">
         ${link("index.html","Owner Dashboard","index.html",current)}
-        ${link("schedule-tool.html","Game Day Hub","schedule-tool.html",current)}
-        ${link("team-rankings.html","Rankings","team-rankings.html",current)}
-        ${link("trophy-case.html","Trophy Case","trophy-case.html",current)}
-        ${link("crunchtime.html","Crunch Time","crunchtime.html",current)}
-        <details class="app-more">
-          <summary class="${moreActive?"active":""}">More</summary>
-          <div class="app-more-menu">
-            <a href="./waiver-wire-agent.html">Waivers</a>
-            <a href="./lineup-assistant.html">Lineup Check</a>
-          </div>
-        </details>
+        ${menu("Owner Tools",toolPages)}
+        ${menu("League Clubhouse",clubhousePages)}
         <button class="app-nav-button app-settings-button" type="button" data-open-app-settings>Settings</button>
       </nav>`;
     if (status) actions.appendChild(status);
@@ -193,8 +186,8 @@
     document.addEventListener("click", event => {
       const button = event.target.closest("[data-open-app-settings]");
       if (button) openSettings();
-      const openMore = document.querySelector(".app-more[open]");
-      if (openMore && !openMore.contains(event.target)) openMore.removeAttribute("open");
+      const openMenus = document.querySelectorAll(".app-more[open]");
+      for (const openMore of openMenus) if (!openMore.contains(event.target)) openMore.removeAttribute("open");
     });
     window.FantasyAppSettings = { read: readSettings, open: openSettings, applyTheme };
   }
