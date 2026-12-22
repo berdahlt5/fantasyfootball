@@ -19,7 +19,10 @@ const titles = {
   mvp:["Player MVP","⭐","gold"],
   owner:["Owner of the Year","🏅","gold"],
   record:["All-Time Record","📈","gold"],
-  playoff:["Playoff Performance","🏆","gold"]
+  playoff:["Playoff Performance","🏆","gold"],
+  seasonPoints:["Most Points in a Single Season","⚡","gold"],
+  weekPoints:["Most Points in a Single Week","🔥","gold"],
+  trader:["Best Trader","🤝","gold"]
 };
 const regularWeeks = l => Math.max(0,Math.min(18,num(l.settings?.playoff_week_start||15)-1));
 const ownerKey = r => r.owner_id?String(r.owner_id):null;
@@ -181,6 +184,43 @@ function regularAwards(c,prior,players){
  const order=["owner","mvp","improved","under","tank"];
  return result.sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type));
 }
+function leagueRecordLeaders(contexts) {
+ const seasonScores=[],weekScores=[],traders=new Map();
+ const sorted=contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season));
+ for(const c of sorted){
+  const year=num(c.league.season);
+  if(c.regularComplete){
+   for(const t of c.teams){
+    if(t.games&&Number.isFinite(t.pf))seasonScores.push({...t,year,score:t.pf});
+    if(t.owner&&traders.has(t.owner))Object.assign(traders.get(t.owner),{name:t.name,avatar:t.avatar,manager:t.manager});
+   }
+  }
+  // Weekly records use official lineup totals, including commissioner score overrides, not Max PF.
+  if(c.matchupsOK)for(const [week,rows] of c.matchups){
+   if(week>c.through)continue;
+   for(const m of rows){
+    const t=c.byId.get(String(m.roster_id)),raw=m.custom_points??m.points;
+    if(t&&raw!=null&&raw!==""&&Number.isFinite(Number(raw)))weekScores.push({...t,year,week,score:Number(raw)});
+   }
+  }
+  if(!c.regularComplete||!c.matchupsOK||!c.txOK)continue;
+  const ledger=calculateTransactionImpact(c);
+  for(const t of c.teams){
+   if(!t.owner)continue;
+   const m=ledger.get(t.id);
+   if(!m?.trades)continue;
+   const v=traders.get(t.owner)||{...t,score:0,seasons:0};
+   v.name=t.name;v.avatar=t.avatar;v.manager=t.manager;
+   v.score+=m.trade;v.seasons++;traders.set(t.owner,v);
+  }
+ }
+ const scoreOrder=(a,b)=>b.score-a.score||a.year-b.year||(a.week||0)-(b.week||0)||a.name.localeCompare(b.name);
+ return {
+  seasonPoints:seasonScores.sort(scoreOrder)[0],
+  weekPoints:weekScores.sort(scoreOrder)[0],
+  trader:[...traders.values()].filter(t=>t.score>0).sort((a,b)=>b.score-a.score||a.seasons-b.seasons||a.name.localeCompare(b.name))[0]
+ };
+}
 function careerLeaders(contexts) {
  const totals=new Map();
  for(const c of contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season))){
@@ -197,7 +237,7 @@ function careerLeaders(contexts) {
  const rows=[...totals.values()];
  const record=rows.slice().sort((a,b)=>(b.w+.5*b.t)/b.games-(a.w+.5*a.t)/a.games||b.w-a.w||b.games-a.games||a.name.localeCompare(b.name))[0];
  const playoff=rows.filter(t=>t.finishes.length).sort((a,b)=>average(a.finishes)-average(b.finishes)||b.titles-a.titles||b.finishes.length-a.finishes.length||a.name.localeCompare(b.name))[0];
- return {record,playoff};
+ return {record,playoff,...leagueRecordLeaders(contexts)};
 }
 // Historical league groups are rooted using Sleeper's previous_league_id, never by matching a name.
 function groupLeagues(leagues) {
@@ -255,6 +295,17 @@ function leaderMarkup(type,t){
  const note=isRecord?t.w+"–"+t.l+(t.t?"–"+t.t:"")+" · "+t.seasons+" season"+(t.seasons===1?"":"s"):t.finishes.length+" playoff appearance"+(t.finishes.length===1?"":"s")+" · "+t.titles+" title"+(t.titles===1?"":"s");
  return '<article class="tc-leader tc-glass">'+icon(type)+'<div><div class="tc-kicker">'+label+'</div><div class="tc-leader-name">'+esc(t.name)+'</div><div class="tc-sub">'+esc(note)+'</div></div><div class="tc-leader-stat">'+stat+'<small>'+(isRecord?"Win rate":"Avg. place")+'</small></div></article>';
 }
+function extraLeaderDetails(type,t){
+ if(type==="seasonPoints")return {stat:fixed(t.score,2),note:String(t.year)+" regular season",unit:"Fantasy pts"};
+ if(type==="weekPoints")return {stat:fixed(t.score,2),note:t.year+" · Week "+t.week,unit:"Fantasy pts"};
+ return {stat:"+"+fixed(t.score,1),note:t.seasons+" season"+(t.seasons===1?"":"s")+" with trades",unit:"Net starter pts"};
+}
+function extraLeaderMarkup(type,t){
+ const label=titles[type][0];
+ if(!t)return '<article class="tc-leader tc-glass">'+icon(type)+'<div><div class="tc-kicker">'+label+'</div><div class="tc-leader-name">'+(type==="trader"?"No positive trade impact recorded":"Not available yet")+'</div></div></article>';
+ const {stat,note,unit}=extraLeaderDetails(type,t);
+ return '<article class="tc-leader tc-glass">'+icon(type)+'<div><div class="tc-kicker">'+label+'</div><div class="tc-leader-name">'+esc(t.name)+'</div><div class="tc-sub">'+esc(note)+'</div></div><div class="tc-leader-stat">'+esc(stat)+'<small>'+esc(unit)+'</small></div></article>';
+}
 function seasonMarkup(c,g){
  const champ=c.byId.get(c.br.champion),year=esc(c.league.season),awards=awardsFor(c,g),final=!!champ;
  let podium=podiumAwards(c).filter(a=>a.type!=="champion");
@@ -266,8 +317,8 @@ function seasonMarkup(c,g){
 }
 function leagueMarkup(g){
  const contexts=currentContexts(g),leaders=careerLeaders(contexts);
- const missing=g.seasons.filter(l=>!state.contexts.has(String(l.league_id)));
- return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise leaders</h2><p>'+esc(g.name)+' · '+contexts.filter(c=>c.regularComplete).length+' completed regular season(s) loaded</p></div></div><div class="tc-leaders">'+leaderMarkup("record",leaders.record)+leaderMarkup("playoff",leaders.playoff)+'</div></section><section class="tc-section"><div class="tc-heading"><div><h2>League champions &amp; awards</h2><p>Newest season first</p></div></div><div class="tc-years">'+g.seasons.map(l=>{let ctx=state.contexts.get(String(l.league_id));return ctx?seasonMarkup(ctx,g):'<div class="tc-empty">'+esc(l.season)+' · '+(state.errors.has(String(l.league_id))?"History unavailable. Reload to retry.":"Loading season…")+'</div>'}).join("")+'</div></section>';
+ const incomplete=g.seasons.some(l=>!state.contexts.has(String(l.league_id)))||contexts.some(c=>c.through&&(!c.matchupsOK||(c.regularComplete&&!c.txOK)));
+ return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise leaders</h2><p>'+esc(g.name)+' · '+contexts.filter(c=>c.regularComplete).length+' completed regular season(s) loaded</p></div></div><div class="tc-leaders">'+leaderMarkup("record",leaders.record)+leaderMarkup("playoff",leaders.playoff)+'</div><div class="tc-leaders tc-record-leaders">'+["seasonPoints","weekPoints","trader"].map(type=>extraLeaderMarkup(type,leaders[type])).join("")+'</div>'+(incomplete?'<p class="tc-sub">Records reflect available history; weekly or trade data may still be loading or incomplete.</p>':'')+'</section><section class="tc-section"><div class="tc-heading"><div><h2>League champions &amp; awards</h2><p>Newest season first</p></div></div><div class="tc-years">'+g.seasons.map(l=>{let ctx=state.contexts.get(String(l.league_id));return ctx?seasonMarkup(ctx,g):'<div class="tc-empty">'+esc(l.season)+' · '+(state.errors.has(String(l.league_id))?"History unavailable. Reload to retry.":"Loading season…")+'</div>'}).join("")+'</div></section>';
 }
 function ownerMarkup(){
  const id=String(state.user.user_id),entries=[],career=[];
@@ -276,6 +327,9 @@ function ownerMarkup(){
   const contexts=currentContexts(g),leaders=careerLeaders(contexts);
   if(leaders.record?.owner===id)career.push({...award("record",leaders.record,pct((leaders.record.w+.5*leaders.record.t)/leaders.record.games)+" win rate",g.name)});
   if(leaders.playoff?.owner===id)career.push({...award("playoff",leaders.playoff,fixed(average(leaders.playoff.finishes),2)+" avg. place",g.name)});
+  for(const type of ["seasonPoints","weekPoints","trader"]){
+   const t=leaders[type];if(t?.owner===id){const {stat,note,unit}=extraLeaderDetails(type,t);career.push(award(type,t,stat+" "+unit,g.name+" · "+note));}
+  }
   for(const c of contexts){
    const all=[...podiumAwards(c),...awardsFor(c,g)].filter(a=>a.team.owner===id);
    if(all.length)entries.push({name:g.name,year:num(c.league.season),final:!!c.br.champion,all});
