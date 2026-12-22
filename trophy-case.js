@@ -371,7 +371,7 @@ function ownerTradeGrades(contexts,owner,players){
    if(!involved)continue;total++;
    receivedPlayers+=Object.values(tx.adds||{}).filter(id=>String(id)===team.id).length;receivedPicks+=arr(tx.draft_picks).filter(p=>String(p.owner_id)===team.id).length;
    const assets=[],adds=tx.adds||{},drops=tx.drops||{},got=[],sent=[];
-   let invalid=false,score=0,observed=0,hasPick=false;
+   let invalid=false,score=0,observed=0,observedIn=0,observedOut=0,hasPick=false;
    const list=(to,name)=>{(String(to)===team.id?got:sent).push(name);};
    for(const [id,dest] of Object.entries(adds)){
     const to=String(dest),from=String(drops[id]??"");
@@ -398,10 +398,11 @@ function ownerTradeGrades(contexts,owner,players){
     const prod=recipient?heldProduction(sorted,recipient,a.id,a.year,a.week):null;
     if(!prod){invalid=true;continue;}
     observed++;
+    if(a.to===team.id)observedIn++;else observedOut++;
     score+=(a.to===team.id?1:-1)*prod.score;
    }
    if(!got.length||!sent.length||!assets.length||!observed){excluded++;continue;}
-   const record={score,year:fromYear,week:tx.week,got,sent,id:tx.transaction_id||"",partial:invalid};
+   const record={score,year:fromYear,week:tx.week,got,sent,id:tx.transaction_id||"",partial:invalid,observedIn,observedOut};
    if(invalid){excluded++;partial.push(record);}
    else results.push(record);
   }
@@ -415,12 +416,34 @@ function ownerTradeGrades(contexts,owner,players){
  const displayWorst=worst||fallbackWorst||(!results.length&&partial.length>1&&partial.at(-1)!==displayBest?partial.at(-1):null);
  return {best,worst,displayBest,displayWorst,results,partial,graded:results.length,total,excluded,seasons,draftDeals,receivedPicks,receivedPlayers,wins:results.filter(r=>r.score>0).length,losses:results.filter(r=>r.score<0).length,net:results.reduce((sum,r)=>sum+r.score,0)};
 }
+// Reputation uses realized starter production, not speculative future pick prices.
+// Incomplete two-sided trades contribute half-weight evidence and are explicitly provisional.
 function tradeReputation(stats){
- if(!stats.seasons)return {label:"—",style:"neutral"};
- if(stats.graded>=3&&stats.wins/stats.graded>=.70&&stats.net>0)return {label:"Master Fleecer",style:"gold"};
- if(stats.graded>=3&&stats.losses/stats.graded>=.70&&stats.net<0)return {label:"Fleece Magnet",style:"warn"};
- if(stats.total/stats.seasons<1.5)return {label:"Stingy",style:"neutral"};
- return {label:"Average",style:"glass"};
+ if(!stats.seasons)return {label:"—",style:"neutral",note:"Trade history unavailable"};
+ const evidence=[];
+ const fullyGraded=arr(stats.results),provisional=arr(stats.partial).filter(r=>r.observedIn>0&&r.observedOut>0);
+ for(const r of fullyGraded)evidence.push({score:r.score,weight:1,partial:false});
+ for(const r of provisional)evidence.push({score:r.score,weight:.5,partial:true});
+ const assess=entries=>{
+  let weight=0,win=0,loss=0,up=0,down=0,winCount=0,lossCount=0;
+  for(const e of entries){
+   if(!Number.isFinite(e.score))continue;
+   weight+=e.weight;
+   if(e.score>=5){win+=e.weight;winCount++;up+=e.score*e.weight;}
+   else if(e.score<=-5){loss+=e.weight;lossCount++;down-=e.score*e.weight;}
+  }
+  const magnitude=up+down,net=up-down,mean=weight?net/weight:0;
+  if(weight>=1.5&&winCount>=2&&win/weight>=.60&&mean>=15&&magnitude>0&&up/magnitude>=.65)return "Master Fleecer";
+  if(weight>=1.5&&lossCount>=2&&loss/weight>=.60&&mean<=-15&&magnitude>0&&down/magnitude>=.65)return "Fleece Magnet";
+  return "Average";
+ };
+ const gradedOnly=assess(evidence.filter(e=>!e.partial)),overall=assess(evidence);
+ // Fully graded and incomplete evidence should not create a falsely confident label.
+ const provisionalLabel=overall!=="Average"&&overall!==gradedOnly;
+ const style=overall==="Master Fleecer"?"gold":overall==="Fleece Magnet"?"warn":"glass";
+ if(overall!=="Average")return {label:overall,style,note:provisionalLabel?"Provisional · player returns":(fullyGraded.length||stats.graded)+" graded deals"};
+ if(stats.total/stats.seasons<2)return {label:"Stingy",style:"neutral",note:"Fewer than 2 trades per season"};
+ return {label:"Average",style:"glass",note:evidence.length<2?"Limited graded history":provisional.length?"Includes provisional deals":""};
 }
 function tradePreference(stats){
  const n=stats.receivedPicks+stats.receivedPlayers;if(!n)return "—";
@@ -771,7 +794,7 @@ function suiteMarkup(g){
   const career=completed.filter(x=>contexts.find(c=>num(c.league.season)===x.year)?.br.champion).map(x=>contexts.find(c=>num(c.league.season)===x.year)?.br.placements.get(x.team.id)).filter(x=>x!=null);
   const tier='<div class="tc-suite-tier tier-'+(t.tier??"none")+'"><span>Franchise tier</span><strong>'+esc(t.tier==null?"Unranked":tierNames[t.tier])+'</strong></div>';
   const front='<div class="tc-card-face tc-card-front" aria-hidden="'+flipped+'"'+(flipped?' inert':'')+'><div class="tc-card-hero"><div class="tc-card-eyebrow">'+esc(g.name)+'<span>FRANCHISE</span></div><div class="tc-card-portrait">'+avatar(t)+'</div><div class="tc-card-name"><h3>'+esc(t.name)+'</h3>'+(t.manager&&t.manager!==t.name?'<span>'+esc(t.manager)+'</span>':'')+'</div></div>'+tier+'<div class="tc-suite-metrics">'+metric("All-time record",t.games?t.w+"–"+t.l+(t.t?"–"+t.t:""):"—")+metric("Points rank",rank?"#"+rank:"—")+metric("Playoff appearances",t.playoffAppearances)+metric("Championships",t.titles)+'</div><div class="tc-card-direction"><span class="tc-kicker">Franchise direction</span>'+repBadge(direction||{label:"—",style:"neutral"})+'</div></div>';
-  const back='<div class="tc-card-face tc-card-back" aria-hidden="'+!flipped+'"'+(!flipped?' inert':'')+'><div class="tc-card-back-head">'+avatar(t)+'<div><h3>'+esc(t.name)+'</h3><span class="tc-kicker">Career stats</span></div></div><div class="tc-suite-metrics">'+metric("Win percentage",t.games?pct((t.w+.5*t.t)/t.games):"—")+metric("Career points",t.games?fixed(t.pf,1):"—")+metric("Starter efficiency",efficiency)+metric("Avg. playoff finish",career.length?fixed(average(career),1):"—")+metric("Best season",best?best.team.w+"–"+best.team.l+" ("+best.year+")":"—")+metric("Trades completed",trade.seasons?trade.total:"—")+'</div><div class="tc-suite-detail"><div><span class="tc-kicker">Trade reputation</span>'+repBadge(rep)+'<p class="tc-sub">Preference: '+esc(preference)+'</p></div><div><span class="tc-kicker">Franchise direction</span>'+repBadge(direction||{label:"—",style:"neutral"})+(direction?'<p class="tc-sub">'+direction.year+' · #'+direction.pfRank+' scoring</p>':'')+'</div></div></div>';
+  const back='<div class="tc-card-face tc-card-back" aria-hidden="'+!flipped+'"'+(!flipped?' inert':'')+'><div class="tc-card-back-head">'+avatar(t)+'<div><h3>'+esc(t.name)+'</h3><span class="tc-kicker">Career stats</span></div></div><div class="tc-suite-metrics">'+metric("Win percentage",t.games?pct((t.w+.5*t.t)/t.games):"—")+metric("Career points",t.games?fixed(t.pf,1):"—")+metric("Starter efficiency",efficiency)+metric("Avg. playoff finish",career.length?fixed(average(career),1):"—")+metric("Best season",best?best.team.w+"–"+best.team.l+" ("+best.year+")":"—")+metric("Trades completed",trade.seasons?trade.total:"—")+'</div><div class="tc-suite-detail"><div><span class="tc-kicker">Trade reputation</span>'+repBadge(rep)+'<p class="tc-sub">Preference: '+esc(preference)+'</p>'+(rep.note?'<p class="tc-sub tc-rep-note">'+esc(rep.note)+'</p>':'')+'</div><div><span class="tc-kicker">Franchise direction</span>'+repBadge(direction||{label:"—",style:"neutral"})+(direction?'<p class="tc-sub">'+direction.year+' · #'+direction.pfRank+' scoring</p>':'')+'</div></div></div>';
   return '<article class="tc-suite-card tc-glass tc-sports-card'+(flipped?' is-flipped':'')+'" data-franchise="'+esc(t.owner)+'"><div class="tc-card-perspective"><div class="tc-card-rotator">'+front+back+'</div></div><button type="button" class="tc-card-flip" data-flip="'+esc(t.owner)+'" aria-pressed="'+flipped+'"><span aria-hidden="true" class="tc-flip-mark">↻</span> <span class="tc-flip-label">'+(flipped?"Show front":"Flip for stats")+'</span></button><div class="tc-card-actions"><a class="tc-suite-link" href="'+esc(link)+'">Trophy case <span aria-hidden="true">›</span></a><button type="button" class="tc-suite-link tc-timeline-button" data-timeline="'+esc(t.owner)+'">Franchise timeline <span aria-hidden="true">›</span></button></div></article>';
 
  }).join("");
