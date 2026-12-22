@@ -696,15 +696,21 @@ function franchiseTimeline(contexts,owner,players={}){
     // A pickup later included in a major trade counts even if it never started.
     const nextMove=transactions.slice(k+1).find(t=>String(t.drops?.[id])===team.id||String(t.adds?.[id])===team.id);
     const trade=nextMove?.type==="trade"&&String(nextMove.drops?.[id])===team.id?trades.find(x=>x.tx===nextMove):null;
-    if(!trade&&production.points<20&&production.starts<3&&production.peak<12)continue;
+    const linked=!!trade&&majorTrades.includes(trade);
+    const impactful=(production.points>=50&&production.starts>=3)||(production.points>=75&&production.starts>=2)||(production.peak>=25&&production.starts>=2);
+    if(!linked&&!impactful)continue;
     const faab=tx.settings?.waiver_bid;const cost=faab!=null&&Number.isFinite(Number(faab))?"$"+num(faab)+" FAAB":"";
     const stats=production.observed?[fixed(production.points)+" rostered pts",production.starts+" start"+(production.starts===1?"":"s")]:[];
     const detail=[cost,...stats,trade?"Later included in a major trade":""].filter(Boolean).join(" · ");
-    pickups.push({tx,id,detail,trade,sentiment:production.points>=20||production.starts>=3||production.peak>=12?"positive":"neutral",priority:(trade?1000:0)+production.points+production.peak+5*production.starts});
+    pickups.push({tx,id,detail,trade,linked,production,sentiment:impactful?"positive":"neutral",priority:(linked?1000:0)+production.points+production.peak+10*production.starts});
    }
   }
-  // Keep the best few pickups, including any that are relevant to a displayed major trade.
-  const retained=pickups.sort((a,b)=>b.priority-a.priority).filter((x,i)=>i<3||(x.trade&&majorTrades.includes(x.trade)));
+  // Normally one acquisition milestone. A second is reserved for exceptionally productive
+  // pickups or a player subsequently used in another displayed major trade.
+  const ranked=pickups.sort((a,b)=>b.priority-a.priority);
+  const retained=ranked.length?[ranked[0]]:[];
+  const exceptional=ranked.slice(1).find(x=>x.id!==ranked[0]?.id&&(x.linked||(x.production.points>=100&&x.production.starts>=5)));
+  if(exceptional)retained.push(exceptional);
   for(const x of retained)add("waiver",(x.tx.type==="waiver"?"Waiver pickup: ":"Free-agent pickup: ")+playerName(x.id,players),x.detail,{...x.tx.timing,sentiment:x.sentiment});
   if(team.games){
    const scoringRank=c.teams.slice().sort((a,b)=>b.pf-a.pf).findIndex(t=>t.id===team.id)+1;
