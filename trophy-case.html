@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fantasy Assistant · Trophy Case</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('fantasyUiTheme')||'light'}catch(e){}</script>
+<link rel="stylesheet" href="./app-shell.css">
+<link rel="stylesheet" href="./trophy-case.css?v=1">
+</head>
+<body class="trophy-page">
+<main class="shell">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">FA</div><div><h1>Trophy Case</h1><p class="subtitle">League history and career achievements</p></div></div>
+  <div class="header-actions"><span class="status-pill" id="trophyStatus" role="status">Ready</span></div>
+</header>
+<div class="tc-control tc-glass">
+  <form id="trophyForm" class="tc-account"><label for="trophyUsername">Sleeper username</label><input id="trophyUsername" value="tommyberdahl" autocomplete="off" required><button class="primary" type="submit">Load history</button></form>
+  <div class="tc-segments" role="group" aria-label="Trophy case view">
+    <button id="leagueTab" type="button" aria-pressed="true">League awards</button>
+    <button id="ownerTab" type="button" aria-pressed="false">Owner trophy case</button>
+  </div>
+  <div class="tc-league-control" id="leagueControl" hidden><label for="trophyLeague">League</label><select id="trophyLeague"></select></div>
+</div>
+<div id="trophyError" class="tc-alert" role="alert" hidden></div>
+<div id="trophyProgress" class="tc-progress" role="status" aria-live="polite">Loading league history…</div>
+<div id="trophyContent" aria-live="polite"></div>
+<details class="tc-method tc-glass"><summary>Award criteria &amp; data notes</summary>
+<div class="tc-method-body">
+  <p><strong>Champions and podium:</strong> actual Sleeper winners-bracket results; consolation championships are not counted as league titles. In-progress seasons do not award a champion.</p>
+  <p><strong>All-time record:</strong> cumulative regular-season win percentage (ties count as half a win). Equal percentages are broken by total wins. <strong>Playoff performance:</strong> best average finishing place among completed playoff appearances; ties favor titles, then appearances. Managers are tracked using their Sleeper user ID, even after team renames.</p>
+  <p><strong>Most Improved:</strong> largest positive year-over-year change in regular-season win percentage, among returning managers. No award if no team improved or no prior season exists.</p>
+  <p><strong>Tank Commander:</strong> lowest actual points divided by Sleeper Max PF, using regular-season totals. This is a lineup-efficiency statistic, not a finding of intentional tanking. Best-ball leagues are excluded.</p>
+  <p><strong>Underperformer:</strong> any non-playoff team with top playoff-field scoring in regular-season points for (e.g. top six in a six-team playoff league). Only shown when the actual playoff field is known.</p>
+  <p><strong>Player MVP:</strong> highest cumulative recorded fantasy points in regular-season weekly rosters, including bench points; a player is counted only once per week. The team with the largest share of those rostered points gets the trophy-case credit. Individual players only, not team defenses.</p>
+  <p><strong>Owner of the Year:</strong> model-based selection, not a vote. 30% win percentage, 20% playoff outcome, 20% lineup efficiency, and 30% transaction impact (split equally between trades and waiver/free-agent pickups). Trade impact measures net subsequent starter points from incoming vs. outgoing players; waiver impact measures subsequent points above a league-average starter-slot baseline. Assets are credited starting the following fantasy week until they leave the roster. Draft-pick value, future seasons and same-week acquisitions are not graded. Available metrics are reweighted in best-ball leagues; this is a season-impact estimate rather than a full dynasty trade grade.</p>
+  <p>Historical data may be incomplete; awards are omitted if the evidence is unavailable. Regular-season results and the Owner of the Year estimate remain provisional until the championship is decided. Players and outcomes are read from Sleeper, not predictions.</p>
+</div></details>
+</main>
+<script src="./app-shell.js?v=trophy1"></script>
+<script src="./trophy-case.js?v=1"></script>
+</body>
+</html>
