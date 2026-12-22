@@ -238,3 +238,7 @@ html[data-theme=dark] .tc-tier-4 .tc-tier-label{background:#873b5647;color:#eab5
 html[data-theme=dark] .tc-rep-gold{color:#f4d997}
 .tc-owner-rep{margin-top:8px}
 .tc-owner-rep .tc-reputation{font-size:.72rem;padding:5px 8px;border-radius:8px}
+.tc-highlight-pending{margin-left:auto;font-size:.62rem;color:var(--app-muted);font-weight:750;border:1px solid var(--app-border);border-radius:7px;padding:4px 7px;background:var(--app-surface-subtle)}
+.trophy-page button.tc-tier-team{font:inherit;font-size:.77rem;text-align:left;color:var(--app-text);cursor:pointer;padding:5px 9px;background:var(--app-surface-subtle);min-height:0;white-space:normal}
+.trophy-page button.tc-tier-team:hover,.trophy-page button.tc-tier-team:focus-visible{border-color:#9298dc;outline-offset:2px;background:var(--app-surface)}
+@media(max-width:660px){.trophy-page button.tc-tier-team{font-size:.7rem;padding:4px 6px}}
