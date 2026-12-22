@@ -7,7 +7,7 @@
 <title>Fantasy Assistant · Trophy Case</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('fantasyUiTheme')||'light'}catch(e){}</script>
 <link rel="stylesheet" href="./app-shell.css">
-<link rel="stylesheet" href="./trophy-case.css?v=2">
+<link rel="stylesheet" href="./trophy-case.css?v=4">
 </head>
 <body class="trophy-page">
 <main class="shell">
@@ -40,7 +40,21 @@
   <p>Historical data may be incomplete; awards are omitted if the evidence is unavailable. Regular-season results and the Owner of the Year estimate remain provisional until the championship is decided. Players and outcomes are read from Sleeper, not predictions.</p>
 </div></details>
 </main>
+<dialog id="trophyRankDialog" class="tc-rank-dialog" aria-labelledby="trophyRankTitle">
+ <div class="tc-rank-header">
+  <div><p id="trophyRankLeague" class="tc-kicker"></p><h2 id="trophyRankTitle"></h2></div>
+  <button id="trophyRankClose" type="button" class="tc-rank-close" aria-label="Close rankings">×</button>
+ </div>
+ <div class="tc-rank-intro">
+  <p id="trophyRankNotes"></p>
+  <div id="trophyRankSwitch" class="tc-segments tc-rank-switch" role="group" aria-label="Scoring ranking scope" hidden>
+   <button type="button" data-scope="best" aria-pressed="true">Best per franchise</button><button type="button" data-scope="all" aria-pressed="false">All results</button>
+  </div>
+  <p id="trophyRankSummary" class="tc-sub" role="status"></p>
+ </div>
+ <div id="trophyRankList" class="tc-rank-list" tabindex="0" aria-label="Ranked results"></div>
+</dialog>
 <script src="./app-shell.js?v=trophy1"></script>
-<script src="./trophy-case.js?v=2"></script>
+<script src="./trophy-case.js?v=4"></script>
 </body>
 </html>
