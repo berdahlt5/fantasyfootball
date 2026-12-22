@@ -22,7 +22,11 @@ const titles = {
   playoff:["Playoff Performance",9,"gold"],
   seasonPoints:["Most Points in a Single Season",10,"glass"],
   weekPoints:["Most Points in a Single Week",11,"glass"],
-  trader:["Best Trader",12,"glass"]
+  trader:["Best Trader",12,"glass"],
+  bestTrade:["Best Trade",12,"glass"],
+  worstTrade:["Worst Trade",5,"silver"],
+  bestPick:["Best Draft Pick",13,"glass"],
+  worstPick:["Worst Draft Pick",5,"silver"]
 };
 const regularWeeks = l => Math.max(0,Math.min(18,num(l.settings?.playoff_week_start||15)-1));
 const ownerKey = r => r.owner_id?String(r.owner_id):null;
@@ -92,7 +96,7 @@ function calculateMVP(c,players){
  const teamId=[...p.owners].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))[0]?.[0], team=c.byId.get(teamId);
  if(!team)return null;
  const player=players?.[p.id]||{};
- return award("mvp",team,fixed(p.points)+" fantasy pts",team.name+" · most rostered points",{playerId:p.id,playerName:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(" ")||"Player "+p.id});
+ return award("mvp",team,fixed(p.points)+" pts",team.name,{playerId:p.id,playerName:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(" ")||"Player "+p.id});
 }
 function calculateTransactionImpact(c) {
  const ledger=new Map(c.teams.map(t=>[t.id,{trade:0,waiver:0,trades:0,adds:0}]));
@@ -159,24 +163,23 @@ function ownerAward(c) {
  }).filter(t=>t.hasImpact).sort((a,b)=>b.score-a.score||b.winp-a.winp||b.pf-a.pf);
  const t=scored[0];
  if(!t)return null;
- const signed=v=>(v>=0?"+":"")+fixed(v);
- return award("owner",t,fixed(t.score*100,1)+"/100 impact score",t.w+"–"+t.l+" · "+(bb?"Best ball":t.eff==null?"Efficiency unavailable":pct(t.eff)+" efficiency")+" · Trades "+signed(t.trade)+" / waivers "+signed(t.waiver)+" pts");
+ return award("owner",t,fixed(t.score*100,1)+"/100 score",t.w+"–"+t.l+(t.eff!=null&&!bb?" · "+pct(t.eff)+" efficiency":""));
 }
 function regularAwards(c,prior,players){
  if(!c.through)return [];
  const result=[];
- const tank=!num(c.league.settings?.best_ball)&&bestBy(c.teams.filter(t=>t.games&&t.eff!=null),t=>t.eff,true);
- if(tank)result.push(award("tank",tank,pct(tank.eff)+" efficiency",fixed(tank.pf)+" PF / "+fixed(tank.max)+" Max PF"));
+ const tank=c.regularComplete&&!num(c.league.settings?.best_ball)&&bestBy(c.teams.filter(t=>t.games&&t.eff!=null&&t.eff<.75),t=>t.eff,true);
+ if(tank)result.push(award("tank",tank,pct(tank.eff)+" efficiency",""));
  if(c.regularComplete&&prior?.regularComplete){
   const previous=new Map(prior.teams.filter(t=>t.owner&&t.games).map(t=>[t.owner,t]));
   const candidates=c.teams.filter(t=>t.owner&&t.games&&previous.has(t.owner)).map(t=>({...t,prior:previous.get(t.owner),delta:t.winp-previous.get(t.owner).winp})).filter(t=>t.delta>0.000001);
   const top=bestBy(candidates,t=>t.delta);
-  if(top)result.push(award("improved",top,"+"+fixed(top.delta*100)+" percentage pts",top.prior.w+"–"+top.prior.l+" → "+top.w+"–"+top.l));
+  if(top)result.push(award("improved",top,"+"+fixed(top.delta*100)+" pp win rate",top.prior.w+"–"+top.prior.l+" → "+top.w+"–"+top.l));
  }
  if(c.regularComplete&&c.br.qualified.size&&c.playoffCount){
   const sorted=c.teams.slice().sort((a,b)=>b.pf-a.pf);
   const cutoff=sorted[Math.min(c.playoffCount,sorted.length)-1]?.pf;
-  if(cutoff!=null)for(const t of sorted.filter(t=>!c.br.qualified.has(t.id)&&t.pf>=cutoff))result.push(award("under",t,"#"+(sorted.findIndex(s=>s.pf===t.pf)+1)+" in points for",fixed(t.pf)+" PF · missed playoffs"));
+  if(cutoff!=null)for(const t of sorted.filter(t=>!c.br.qualified.has(t.id)&&t.pf>=cutoff))result.push(award("under",t,"#"+(sorted.findIndex(s=>s.pf===t.pf)+1)+" in scoring","Missed playoffs"));
  }
  let mvp=calculateMVP(c,players);if(mvp)result.push(mvp);
  let owner=ownerAward(c);if(owner)result.push(owner);
@@ -246,6 +249,161 @@ function bestPerFranchise(rows){
  const seen=new Set();
  return rows.filter(t=>{const key=t.owner||t.year+":"+t.id;if(seen.has(key))return false;seen.add(key);return true;});
 }
+// A league-relative tier board combines career win rate and completed playoff outcomes.
+const tierNames=["Hall of Fame","Pro Bowl","Average","Practice Squad","Pee Wee League"];
+function franchiseTiers(contexts){
+ const rows=new Map();
+ for(const c of contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season))){
+  if(!c.regularComplete)continue;
+  for(const t of c.teams){
+   if(!t.owner||!t.games)continue;
+   const v=rows.get(t.owner)||{...t,w:0,l:0,t:0,games:0,post:[],titles:0};
+   v.name=t.name;v.manager=t.manager;v.avatar=t.avatar;
+   v.w+=t.w;v.l+=t.l;v.t+=t.t;v.games+=t.games;
+   if(c.br.champion){const rank=c.br.placements.get(t.id);if(rank===1)v.titles++;v.post.push(rank!=null?1-(rank-1)/Math.max(1,c.teams.length-1):0);}
+   rows.set(t.owner,v);
+  }
+ }
+ const scored=[...rows.values()].map(t=>{
+  const win=(t.w+.5*t.t)/t.games;return {...t,score:t.post.length ? .65*win+.35*average(t.post) : win};
+ }).sort((a,b)=>b.score-a.score||b.titles-a.titles||b.w-a.w||a.name.localeCompare(b.name));
+ return scored.map((t,i)=>{const q=scored.length>1?i/(scored.length-1):0;return {...t,rank:i+1,tier:q<=.15?0:q<=.40?1:q<=.70?2:q<=.88?3:4};});
+}
+function playerName(id,players,metadata){
+ const p=players?.[String(id)]||{};
+ return p.full_name||[p.first_name||metadata?.first_name,p.last_name||metadata?.last_name].filter(Boolean).join(" ")||"Player "+id;
+}
+function uniqueTransactions(c){
+ const map=new Map();
+ for(const [w,rows] of (c.historyTx||c.tx))for(const tx of arr(rows)){
+  if(tx.status!=="complete")continue;
+  const key=String(tx.transaction_id||w+":"+tx.created+":"+JSON.stringify(tx.adds||{}));
+  map.set(key,{...tx,week:tx.leg!=null&&Number.isFinite(Number(tx.leg))?Number(tx.leg):w});
+ }return [...map.values()];
+}
+// Actual production after acquisition, while the receiving owner retains the asset.
+// Stop on the first observed absence; do not award production after release or resale.
+function heldProduction(contexts,owner,player,year,afterWeek){
+ let score=0,weeks=0;
+ for(const c of contexts){
+  const y=num(c.league.season);if(y<year)continue;
+  const start=y===year?afterWeek+1:1;
+  if(start>c.through)continue;
+  if(!c.matchupsOK)return null;
+  const team=c.teams.find(t=>t.owner===owner);
+  if(!team)return weeks?{score,weeks}:null;
+  for(let w=start;w<=c.through;w++){
+   const m=arr(c.matchups.get(w)).find(x=>String(x.roster_id)===team.id);
+   if(!m||!Array.isArray(m.players))return null;
+   weeks++;
+   if(!m.players.map(String).includes(player))return {score,weeks};
+   const i=arr(m.starters).map(String).indexOf(player);
+   if(i>=0)score+=num(m.players_points?.[player]??m.starters_points?.[i]);
+  }
+ }
+ return weeks?{score,weeks}:null;
+}
+function resolvePickAsset(contexts,pick,receiver){
+ const year=num(pick.season),ctx=contexts.find(c=>num(c.league.season)===year);
+ if(!ctx?.draftsOK)return null;
+ const found=[];
+ for(const entry of ctx.drafts){
+  const slot=Object.entries(entry.draft.slot_to_roster_id||{}).find(([,roster])=>String(roster)===String(pick.roster_id))?.[0];
+  if(!slot)continue;
+  for(const p of entry.picks){
+   if(num(p.round)!==num(pick.round)||String(p.draft_slot)!==slot||!p.player_id)continue;
+   const selected=p.picked_by?String(p.picked_by):ctx.byId.get(String(p.roster_id))?.owner;
+   if(selected===receiver)found.push({id:String(p.player_id),year,metadata:p.metadata});
+  }
+ }
+ return found.length===1?found[0]:null;
+}
+function ownerTradeGrades(contexts,owner,players){
+ const sorted=contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season));
+ const results=[];let excluded=0,total=0,seasons=0;
+ for(const c of sorted){
+  const fromYear=num(c.league.season),team=c.teams.find(t=>t.owner===owner);if(!team||!c.historyTxOK)continue;seasons++;
+  for(const tx of uniqueTransactions(c)){
+   if(tx.type!=="trade")continue;
+   const involved=arr(tx.roster_ids).map(String).includes(team.id)||Object.values(tx.adds||{}).map(String).includes(team.id)||Object.values(tx.drops||{}).map(String).includes(team.id)||arr(tx.draft_picks).some(p=>[p.owner_id,p.previous_owner_id].map(String).includes(team.id));
+   if(!involved)continue;total++;
+   const assets=[],adds=tx.adds||{},drops=tx.drops||{};
+   let invalid=false;
+   for(const [id,dest] of Object.entries(adds)){
+    const to=String(dest),from=String(drops[id]??"");
+    if(to!==team.id&&from!==team.id)continue;
+    if(!from||to===from){invalid=true;continue;}
+    assets.push({id:String(id),to,from,year:fromYear,week:tx.week,name:playerName(id,players)});
+   }
+   for(const [id,from] of Object.entries(drops))if(String(from)===team.id&&adds[id]==null)invalid=true;
+   for(const pick of arr(tx.draft_picks)){
+    const to=String(pick.owner_id),from=String(pick.previous_owner_id);
+    if(to!==team.id&&from!==team.id)continue;
+    const recipient=c.byId.get(to)?.owner, resolved=recipient?resolvePickAsset(sorted,pick,recipient):null;
+    if(!resolved){invalid=true;continue;}
+    assets.push({id:resolved.id,to,from,year:resolved.year,week:resolved.year===fromYear?tx.week:0,name:playerName(resolved.id,players,resolved.metadata)});
+   }
+   // Do not pretend unknown pick/FAAB value is zero.
+   if(arr(tx.waiver_budget).some(b=>[b.sender,b.receiver].map(String).includes(team.id)&&num(b.amount)!==0))invalid=true;
+   let score=0;const got=[],sent=[];
+   for(const a of assets){
+    const recipient=c.byId.get(a.to)?.owner;
+    const prod=recipient?heldProduction(sorted,recipient,a.id,a.year,a.week):null;
+    if(!prod){invalid=true;continue;}
+    if(a.to===team.id){score+=prod.score;got.push(a.name)}else{score-=prod.score;sent.push(a.name)}
+   }
+   if(invalid||!assets.length||!got.length||!sent.length){excluded++;continue;}
+   results.push({score,year:fromYear,week:tx.week,got,sent,id:tx.transaction_id||""});
+  }
+ }
+ results.sort((a,b)=>b.score-a.score||a.year-b.year||a.week-b.week||String(a.id).localeCompare(String(b.id)));
+ return {best:results[0]?.score>0?results[0]:null,worst:results.at(-1)?.score<0?results.at(-1):null,graded:results.length,total,excluded,seasons,wins:results.filter(r=>r.score>0).length,losses:results.filter(r=>r.score<0).length,net:results.reduce((sum,r)=>sum+r.score,0)};
+}
+function tradeReputation(stats){
+ if(!stats.seasons)return {label:"History unavailable",style:"neutral"};
+ const rate=stats.total/stats.seasons;
+ if(stats.graded>=3&&stats.wins/stats.graded>=.70&&stats.net>0)return {label:"Master Fleecer",style:"gold"};
+ if(stats.graded>=3&&stats.losses/stats.graded>=.70&&stats.net<0)return {label:"Fleece Magnet",style:"warn"};
+ if(rate<1.5)return {label:"Trade Minimalist",style:"neutral"};
+ if(stats.graded<3)return {label:"Unproven Trader",style:"neutral"};
+ if(rate>=4)return {label:"Wheel & Dealer",style:"glass"};
+ if(stats.wins>stats.losses&&stats.net>0)return {label:"Savvy Trader",style:"green"};
+ if(stats.losses>stats.wins&&stats.net<0)return {label:"Risk Taker",style:"warn"};
+ return {label:"Fair Dealer",style:"glass"};
+}
+function ownerDraftGrades(contexts,owner,players){
+ const sorted=contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season)),results=[];
+ let eligible=0;
+ for(const c of sorted){
+  if(!c.regularComplete||!c.draftsOK)continue;
+  const year=num(c.league.season),window=sorted.filter(x=>num(x.league.season)>=year&&x.regularComplete);
+  if(!window.length||window.some(x=>!x.matchupsOK))continue;
+  // Accumulate each player's actual rostered points once per week, regardless of later trades.
+  const scores=new Map();
+  for(const x of window)for(const [,rows] of x.matchups){
+   const seen=new Map();
+   for(const m of rows)for(const [id,raw] of Object.entries(m.players_points||{}))if(id!=="0"&&Number.isFinite(Number(raw))&&!seen.has(id))seen.set(id,num(raw));
+   for(const [id,pts] of seen)scores.set(id,(scores.get(id)||0)+pts);
+  }
+  for(const {draft,picks} of c.drafts){
+   if(String(draft.type).toLowerCase()==="auction")continue;
+   const pool=picks.filter(p=>p.player_id&&num(p.pick_no)>0&&!p.is_keeper).sort((a,b)=>num(a.pick_no)-num(b.pick_no));
+   for(const p of pool){
+    const picker=p.picked_by?String(p.picked_by):c.byId.get(String(p.roster_id))?.owner;
+    if(picker!==owner)continue;
+    const nearest=pool.filter(q=>q!==p).sort((a,b)=>Math.abs(num(a.pick_no)-num(p.pick_no))-Math.abs(num(b.pick_no)-num(p.pick_no))||num(a.pick_no)-num(b.pick_no)).slice(0,6);
+    if(nearest.length<2)continue;
+    const value=(scores.get(String(p.player_id))||0)/window.length;
+    const baseline=average(nearest.map(q=>(scores.get(String(q.player_id))||0)/window.length));
+    const score=value-baseline;
+    eligible++;
+    results.push({score,year,pick:num(p.pick_no),round:num(p.round),slot:num(p.draft_slot),playerId:String(p.player_id),name:playerName(p.player_id,players,p.metadata),value,baseline});
+   }
+  }
+ }
+ results.sort((a,b)=>b.score-a.score||a.year-b.year||a.pick-b.pick);
+ return {best:results[0]?.score>0?results[0]:null,worst:results.at(-1)?.score<0?results.at(-1):null,graded:eligible};
+}
 // Historical league groups are rooted using Sleeper's previous_league_id, never by matching a name.
 function groupLeagues(leagues) {
  const map=new Map(leagues.map(l=>[String(l.league_id),l])),groups=new Map();
@@ -253,11 +411,12 @@ function groupLeagues(leagues) {
  for(const l of map.values()){const key=root(l);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(l);}
  return [...groups].map(([id,ls])=>{ls.sort((a,b)=>num(b.season)-num(a.season));return {id,name:ls[0].name||"League "+id,seasons:ls}}).sort((a,b)=>num(b.seasons[0].season)-num(a.seasons[0].season)||a.name.localeCompare(b.name));
 }
-const Core={makeContext,regularAwards,podiumAwards,careerLeaders,careerRankings,bestPerFranchise,calculateTransactionImpact,groupLeagues,bracketInfo};
+const Core={makeContext,regularAwards,podiumAwards,careerLeaders,careerRankings,bestPerFranchise,franchiseTiers,ownerTradeGrades,tradeReputation,ownerDraftGrades,heldProduction,calculateTransactionImpact,groupLeagues,bracketInfo};
 if(typeof module!=="undefined"&&module.exports)module.exports=Core;
 if(typeof document==="undefined")return;
 const $=id=>document.getElementById(id),form=$("trophyForm"),username=$("trophyUsername"),select=$("trophyLeague"),content=$("trophyContent"),progress=$("trophyProgress"),status=$("trophyStatus"),error=$("trophyError");
-const state={mode:"league",user:null,groups:[],groupId:null,contexts:new Map(),jobs:new Map(),errors:new Map(),players:{},generation:0,loading:false,discoveryWarnings:0};
+const ownerSelect=$("trophyOwner");
+const state={mode:"league",ownerId:null,user:null,groups:[],groupId:null,contexts:new Map(),jobs:new Map(),errors:new Map(),players:{},generation:0,loading:false,discoveryWarnings:0};
 let pending=[],active=0;
 function queued(task){return new Promise((resolve,reject)=>{pending.push({task,resolve,reject});pump();})}
 function pump(){while(active<8&&pending.length){const item=pending.shift();active++;Promise.resolve().then(item.task).then(item.resolve,item.reject).finally(()=>{active--;pump()});}}
@@ -369,33 +528,62 @@ function seasonMarkup(c,g){
 function leagueMarkup(g){
  const contexts=currentContexts(g),leaders=careerLeaders(contexts);
  const incomplete=g.seasons.some(l=>!state.contexts.has(String(l.league_id)))||contexts.some(c=>c.through&&(!c.matchupsOK||(c.regularComplete&&!c.txOK)));
- return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise leaders</h2><p>'+esc(g.name)+' · '+contexts.filter(c=>c.regularComplete).length+' completed regular season(s) loaded</p></div></div><div class="tc-leaders">'+leaderMarkup("record",leaders.record)+leaderMarkup("playoff",leaders.playoff)+'</div><div class="tc-leaders tc-record-leaders">'+["seasonPoints","weekPoints","trader"].map(type=>leaderMarkup(type,leaders[type])).join("")+'</div>'+(incomplete?'<p class="tc-sub">Records reflect available history; weekly or trade data may still be loading or incomplete.</p>':'')+'</section><section class="tc-section"><div class="tc-heading"><div><h2>League champions &amp; awards</h2><p>Newest season first</p></div></div><div class="tc-years">'+g.seasons.map(l=>{let ctx=state.contexts.get(String(l.league_id));return ctx?seasonMarkup(ctx,g):'<div class="tc-empty">'+esc(l.season)+' · '+(state.errors.has(String(l.league_id))?"History unavailable. Reload to retry.":"Loading season…")+'</div>'}).join("")+'</div></section>';
+ return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise leaders</h2><p>'+esc(g.name)+' · '+contexts.filter(c=>c.regularComplete).length+' completed regular season(s) loaded</p></div></div><div class="tc-leaders">'+leaderMarkup("record",leaders.record)+leaderMarkup("playoff",leaders.playoff)+'</div><div class="tc-leaders tc-record-leaders">'+["seasonPoints","weekPoints","trader"].map(type=>leaderMarkup(type,leaders[type])).join("")+'</div>'+(incomplete?'<p class="tc-sub">Records reflect available history; weekly or trade data may still be loading or incomplete.</p>':'')+'</section>'+tierMarkup(contexts)+'<section class="tc-section"><div class="tc-heading"><div><h2>League champions &amp; awards</h2><p>Newest season first</p></div></div><div class="tc-years">'+g.seasons.map(l=>{let ctx=state.contexts.get(String(l.league_id));return ctx?seasonMarkup(ctx,g):'<div class="tc-empty">'+esc(l.season)+' · '+(state.errors.has(String(l.league_id))?"History unavailable. Reload to retry.":"Loading season…")+'</div>'}).join("")+'</div></section>';
 }
-function ownerMarkup(){
- const id=String(state.user.user_id),entries=[],career=[];
- const user={name:state.user.display_name||state.user.username||username.value,avatar:state.user.avatar};
- for(const g of state.groups){
-  const contexts=currentContexts(g),leaders=careerLeaders(contexts);
-  if(leaders.record?.owner===id)career.push({...award("record",leaders.record,pct((leaders.record.w+.5*leaders.record.t)/leaders.record.games)+" win rate",g.name)});
-  if(leaders.playoff?.owner===id)career.push({...award("playoff",leaders.playoff,fixed(average(leaders.playoff.finishes),2)+" avg. place",g.name)});
-  for(const type of ["seasonPoints","weekPoints","trader"]){
-   const t=leaders[type];if(t?.owner===id){const {stat,note,unit}=extraLeaderDetails(type,t);career.push(award(type,t,stat+" "+unit,g.name+" · "+note));}
-  }
-  for(const c of contexts){
-   const all=[...podiumAwards(c),...awardsFor(c,g)].filter(a=>a.team.owner===id);
-   if(all.length)entries.push({name:g.name,year:num(c.league.season),final:!!c.br.champion,all});
-  }
+function repBadge(reputation){return '<span class="tc-reputation tc-rep-'+reputation.style+'">'+esc(reputation.label)+'</span>';}
+function tierMarkup(contexts){
+ const rows=franchiseTiers(contexts).map(t=>({...t,reputation:tradeReputation(ownerTradeGrades(contexts,t.owner,state.players))}));
+ if(!rows.length)return "";
+ return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise tiers</h2><p>Career record &amp; playoff results</p></div></div><div class="tc-tier-board tc-glass">'+tierNames.map((name,i)=>'<div class="tc-tier tc-tier-'+i+'"><div class="tc-tier-label">'+esc(name)+'</div><div class="tc-tier-teams">'+(rows.filter(t=>t.tier===i).map(t=>'<div class="tc-tier-team"><span class="tc-tier-rank">#'+t.rank+'</span>'+avatar(t)+'<div class="tc-tier-name"><strong>'+esc(t.name)+'</strong>'+repBadge(t.reputation)+'</div></div>').join("")||'<span class="tc-sub">—</span>')+'</div></div>').join("")+'</div></section>';
+}
+function syncOwnerSelect(g){
+ const controls=$("ownerControl");controls.hidden=state.mode!=="owner"||!g;
+ if(state.mode!=="owner"||!g)return;
+ const owners=new Map();
+ for(const c of currentContexts(g).slice().sort((a,b)=>num(a.league.season)-num(b.league.season)))for(const t of c.teams)if(t.owner)owners.set(t.owner,t);
+ const me=String(state.user.user_id);
+ const options=[...owners.values()].sort((a,b)=>a.name.localeCompare(b.name));
+ const selected=state.ownerId&&owners.has(state.ownerId)?state.ownerId:owners.has(me)?me:options[0]?.owner||me;
+ if(owners.size)state.ownerId=selected;
+ ownerSelect.innerHTML=options.length?options.map(t=>'<option value="'+esc(t.owner)+'">'+esc(t.name)+'</option>').join(""):'<option value="'+esc(me)+'">'+esc(state.user.display_name||state.user.username||username.value)+'</option>';
+ ownerSelect.value=selected;
+}
+function highlightsMarkup(contexts,id,trade){
+ const draft=ownerDraftGrades(contexts,id,state.players);
+ const signed=n=>(n>0?"+":"")+fixed(n);
+ const tcard=(type,t)=>'<article class="tc-highlight tc-glass '+(type==="bestTrade"?"positive":"negative")+'"><div class="tc-highlight-title">'+icon(type)+'<strong>'+titles[type][0]+'</strong></div>'+(t?'<div class="tc-highlight-assets"><div><span>Received</span><strong>'+esc(t.got.join(", "))+'</strong></div><div><span>Sent</span><strong>'+esc(t.sent.join(", "))+'</strong></div></div><div class="tc-highlight-bottom"><strong>'+signed(t.score)+' pts</strong><span>'+t.year+' · Week '+t.week+'</span></div>':'<div class="tc-highlight-empty">No '+(type==="bestTrade"?"positive":"negative")+' graded trade</div>')+'</article>';
+ const dcard=(type,d)=>'<article class="tc-highlight tc-glass '+(type==="bestPick"?"positive":"negative")+'"><div class="tc-highlight-title">'+icon(type)+'<strong>'+titles[type][0]+'</strong></div>'+(d?'<div class="tc-highlight-player">'+avatar({},d.playerId)+'<div><strong>'+esc(d.name)+'</strong><span>'+d.year+' · Pick '+d.pick+'</span></div></div><div class="tc-highlight-bottom"><strong>'+signed(d.score)+' pts/yr</strong><span>vs. nearby picks</span></div>':'<div class="tc-highlight-empty">No '+(type==="bestPick"?"positive":"negative")+' graded pick</div>')+'</article>';
+ return '<section class="tc-section"><div class="tc-heading"><div><h2>Career highlights</h2><p>'+trade.graded+' graded trades · '+draft.graded+' graded draft picks'+(trade.excluded?' · '+trade.excluded+' trades ungraded':'')+'</p></div></div><div class="tc-highlights">'+tcard("bestTrade",trade.best)+tcard("worstTrade",trade.worst)+dcard("bestPick",draft.best)+dcard("worstPick",draft.worst)+'</div></section>';
+}
+function ownerMarkup(g){
+ if(!g)return '<div class="tc-empty">No league selected.</div>';
+ const contexts=currentContexts(g),id=String(state.ownerId||state.user.user_id),entries=[],career=[];
+ const latest=contexts.slice().sort((a,b)=>num(b.league.season)-num(a.league.season)).map(c=>c.teams.find(t=>t.owner===id)).find(Boolean);
+ const user=latest||{name:state.user.display_name||state.user.username||username.value,avatar:state.user.avatar};
+ const leaders=careerLeaders(contexts);
+ if(leaders.record?.owner===id)career.push(award("record",leaders.record,pct((leaders.record.w+.5*leaders.record.t)/leaders.record.games)+" win rate",""));
+ if(leaders.playoff?.owner===id)career.push(award("playoff",leaders.playoff,fixed(average(leaders.playoff.finishes),2)+" avg. place",""));
+ for(const type of ["seasonPoints","weekPoints","trader"]){
+  const t=leaders[type];if(t?.owner===id){const {stat,note,unit}=extraLeaderDetails(type,t);career.push(award(type,t,stat+" "+unit,note));}
  }
- entries.sort((a,b)=>b.year-a.year||a.name.localeCompare(b.name));
+ for(const c of contexts){
+  const all=[...podiumAwards(c),...awardsFor(c,g)].filter(a=>a.team.owner===id);
+  if(all.length)entries.push({year:num(c.league.season),final:!!c.br.champion,all});
+ }
+ entries.sort((a,b)=>b.year-a.year);
  const finalAwards=entries.filter(e=>e.final).flatMap(e=>e.all),count=type=>finalAwards.filter(a=>a.type===type).length;
  const countCards=[["Championships",count("champion")],["Podium finishes",count("champion")+count("runnerup")+count("third")],["Owner of the Year",count("owner")],["Season awards",finalAwards.filter(a=>!["champion","runnerup","third","tank","under"].includes(a.type)).length]];
- return '<section class="tc-section"><div class="tc-owner-head tc-glass">'+avatar(user)+'<div><div class="tc-kicker">Career trophy case</div><h2>'+esc(user.name)+'</h2><div class="tc-sub">'+state.groups.length+' league'+(state.groups.length===1?'':'s')+' · '+state.contexts.size+' league seasons loaded</div></div></div><div class="tc-owner-counts">'+countCards.map(([label,value])=>'<article class="tc-count tc-glass"><div class="tc-kicker">'+label+'</div><strong>'+value+'</strong></article>').join("")+'</div>'+(career.length?'<div class="tc-heading"><h2>Career distinctions</h2></div><div class="tc-awards" style="margin-bottom:22px">'+career.map(a=>cardMarkup([a])).join("")+'</div>':'')+'<div class="tc-heading"><div><h2>Season accolades</h2><p>Championships, podiums, awards and statistical lowlights</p></div></div>'+(entries.length?entries.map(e=>'<article class="tc-owner-group tc-glass"><h3>'+e.year+' · '+esc(e.name)+(e.final?'':' · Provisional')+'</h3><div class="tc-awards">'+groupedCards(e.all)+'</div></article>').join(""):'<div class="tc-empty">'+(state.loading?"Scanning season history…":"No recorded accolades found.")+'</div>')+'</section>';
+ const tier=franchiseTiers(contexts).find(t=>t.owner===id);
+ const trade=ownerTradeGrades(contexts,id,state.players),reputation=tradeReputation(trade);
+ const incomplete=contexts.some(c=>!c.historyTxOK||!c.draftsOK)||contexts.length<g.seasons.length;
+ return '<section class="tc-section"><div class="tc-owner-head tc-glass">'+avatar(user)+'<div><div class="tc-kicker">Career trophy case</div><h2>'+esc(user.name)+'</h2><div class="tc-sub">'+esc(g.name)+' · '+contexts.filter(c=>c.teams.some(t=>t.owner===id)).length+' seasons'+(tier?' · '+tierNames[tier.tier]:'')+'</div><div class="tc-owner-rep">'+repBadge(reputation)+'</div></div></div><div class="tc-owner-counts">'+countCards.map(([label,value])=>'<article class="tc-count tc-glass"><div class="tc-kicker">'+label+'</div><strong>'+value+'</strong></article>').join("")+'</div>'+highlightsMarkup(contexts,id,trade)+(incomplete?'<p class="tc-sub">Some trade or draft history is still loading or unavailable.</p>':'')+(career.length?'<div class="tc-heading"><h2>Career distinctions</h2></div><div class="tc-awards" style="margin-bottom:22px">'+career.map(a=>cardMarkup([a])).join("")+'</div>':'')+'<div class="tc-heading"><h2>Season accolades</h2></div>'+(entries.length?entries.map(e=>'<article class="tc-owner-group tc-glass"><h3>'+e.year+(e.final?'':' · Provisional')+'</h3><div class="tc-awards">'+groupedCards(e.all)+'</div></article>').join(""):'<div class="tc-empty">'+(state.loading?"Scanning season history…":"No recorded accolades found.")+'</div>')+'</section>';
 }
 function render(){
  if(!state.user){content.innerHTML="";return;}
  const group=state.groups.find(g=>g.id===state.groupId);
- content.innerHTML=state.mode==="league"?(group?leagueMarkup(group):'<div class="tc-empty">No leagues found.</div>'):ownerMarkup();
- const list=state.mode==="league"?(group?.seasons||[]):state.groups.flatMap(g=>g.seasons);
+ syncOwnerSelect(group);
+ content.innerHTML=state.mode==="league"?(group?leagueMarkup(group):'<div class="tc-empty">No leagues found.</div>'):ownerMarkup(group);
+ const list=group?.seasons||[];
  const done=list.filter(l=>state.contexts.has(String(l.league_id))||state.errors.has(String(l.league_id))).length;
  const missing=list.filter(l=>state.errors.has(String(l.league_id))).length;
  status.textContent=done<list.length?"Loading history":missing?"Partial history":"History loaded";
@@ -413,13 +601,21 @@ async function loadSeason(l,gen){
    if(!Array.isArray(rosters)||!rosters.length||!Array.isArray(users))throw Error("Roster history missing");
    let c=makeContext(l,rosters,users,arr(br));
    const weeks=Array.from({length:c.through},(_,i)=>i+1);
-   const [m,t]=await Promise.all([
+   const txWeeks=Array.from({length:18},(_,i)=>i+1);
+   const [m,t,drafts]=await Promise.all([
      Promise.all(weeks.map(w=>optional(pathFor(l,"matchups/"+w)))),
-     Promise.all(weeks.map(w=>optional(pathFor(l,"transactions/"+w))))
+     Promise.all(txWeeks.map(w=>optional(pathFor(l,"transactions/"+w)))),
+     optional(pathFor(l,"drafts"))
    ]);
    c.matchupsOK=weeks.length>0&&m.every(rows=>Array.isArray(rows)&&rows.length>=c.teams.length&&rows.every(r=>r.players_points&&Array.isArray(r.starters)));
-   c.txOK=weeks.length>0&&t.every(Array.isArray);
-   weeks.forEach((w,i)=>{if(Array.isArray(m[i]))c.matchups.set(w,m[i]);if(Array.isArray(t[i]))c.tx.set(w,t[i])});
+   c.txOK=weeks.length>0&&weeks.every(w=>Array.isArray(t[w-1]));
+   c.historyTxOK=weeks.length>0&&t.every(Array.isArray);
+   c.historyTx=new Map(txWeeks.filter(w=>Array.isArray(t[w-1])).map(w=>[w,t[w-1]]));
+   weeks.forEach((w,i)=>{if(Array.isArray(m[i]))c.matchups.set(w,m[i]);if(Array.isArray(t[w-1]))c.tx.set(w,t[w-1])});
+   const completeDrafts=arr(drafts).filter(d=>d.status==="complete"&&d.draft_id);
+   const picked=await Promise.all(completeDrafts.map(d=>optional("/draft/"+encodeURIComponent(d.draft_id)+"/picks")));
+   c.draftsOK=Array.isArray(drafts)&&picked.every(Array.isArray);
+   c.drafts=completeDrafts.flatMap((draft,i)=>Array.isArray(picked[i])?[{draft,picks:picked[i]}]:[]);
    if(isCurrent(gen))state.contexts.set(id,c);
   }catch(e){if(isCurrent(gen))state.errors.set(id,e.message||String(e))}
   finally{if(isCurrent(gen)){state.jobs.delete(id);render()}}
@@ -429,7 +625,7 @@ async function loadSeason(l,gen){
 async function loadView(){
  const gen=state.generation;
  if(!state.user)return;
- let groups=state.mode==="owner"?state.groups:state.groups.filter(g=>g.id===state.groupId);
+ let groups=state.groups.filter(g=>g.id===state.groupId);
  const list=groups.flatMap(g=>g.seasons);
  state.loading=true;render();
  // Limit concurrent season loading; API calls are additionally globally throttled.
@@ -441,14 +637,14 @@ async function loadView(){
 function mode(next){
  if(dialog.open)dialog.close();
  state.mode=next;$("leagueTab").setAttribute("aria-pressed",String(next==="league"));$("ownerTab").setAttribute("aria-pressed",String(next==="owner"));
- $("leagueControl").hidden=next!=="league"||!state.groups.length;
+ $("leagueControl").hidden=!state.groups.length;
  render();loadView();
 }
 async function initLoad(){
  if(dialog.open)dialog.close();
  const who=username.value.trim();if(!who)return;
- const gen=++state.generation;cache.clear();state.contexts=new Map();state.jobs=new Map();state.errors=new Map();state.user=null;state.groups=[];state.players={};state.discoveryWarnings=0;
- setError("");content.innerHTML="";$("leagueControl").hidden=true;status.textContent="Finding leagues";message("Looking up Sleeper history…");
+ const gen=++state.generation;cache.clear();state.contexts=new Map();state.jobs=new Map();state.errors=new Map();state.user=null;state.ownerId=null;state.groups=[];state.players={};state.discoveryWarnings=0;
+ setError("");content.innerHTML="";$("leagueControl").hidden=true;$("ownerControl").hidden=true;status.textContent="Finding leagues";message("Looking up Sleeper history…");
  try{
   const [u,nfl]=await Promise.all([get("/user/"+encodeURIComponent(who)),optional("/state/nfl")]);
   if(!isCurrent(gen))return;
@@ -473,7 +669,7 @@ async function initLoad(){
   state.groups=groupLeagues([...leagues.values()]);state.user=u;
   const params=new URLSearchParams(location.search),preferred=state.groups.find(g=>g.id===params.get("league")||g.seasons.some(l=>String(l.league_id)===params.get("league")))||state.groups.find(g=>/tnt.*dynasty/i.test(g.name))||state.groups[0];
   state.groupId=preferred.id;select.innerHTML=state.groups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+' ('+esc(g.seasons[0].season)+(g.seasons.length>1?'–'+esc(g.seasons.at(-1).season):'')+')</option>').join("");select.value=state.groupId;
-  $("leagueControl").hidden=state.mode!=="league";
+  $("leagueControl").hidden=false;
   try{localStorage.setItem("fantasyTrophyUsername",who)}catch(e){}
   render();
   // Player metadata is shared across every league. Continue to show champions while it loads.
@@ -484,7 +680,8 @@ async function initLoad(){
 form.addEventListener("submit",e=>{e.preventDefault();initLoad()});
 $("leagueTab").addEventListener("click",()=>mode("league"));
 $("ownerTab").addEventListener("click",()=>mode("owner"));
-select.addEventListener("change",()=>{if(dialog.open)dialog.close();state.groupId=select.value;render();loadView()});
+select.addEventListener("change",()=>{if(dialog.open)dialog.close();state.groupId=select.value;state.ownerId=null;render();loadView()});
+ownerSelect.addEventListener("change",()=>{state.ownerId=ownerSelect.value;render()});
 content.addEventListener("click",e=>{const button=e.target.closest("button[data-leader]");if(button)openRankDialog(button.dataset.leader)});
 $("trophyRankClose").addEventListener("click",()=>dialog.close());
 rankSwitch.addEventListener("click",e=>{const button=e.target.closest("button[data-scope]");if(!button||!rankingSelection)return;rankingSelection.all=button.dataset.scope==="all";rankList.scrollTop=0;renderRankDialog()});
