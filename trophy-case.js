@@ -320,44 +320,57 @@ function resolvePickAsset(contexts,pick,receiver){
 }
 function ownerTradeGrades(contexts,owner,players){
  const sorted=contexts.slice().sort((a,b)=>num(a.league.season)-num(b.league.season));
- const results=[];let excluded=0,total=0,seasons=0;
+ const results=[],partial=[];let excluded=0,total=0,seasons=0,draftDeals=0;
  for(const c of sorted){
   const fromYear=num(c.league.season),team=c.teams.find(t=>t.owner===owner);if(!team||!c.historyTxOK)continue;seasons++;
   for(const tx of uniqueTransactions(c)){
    if(tx.type!=="trade")continue;
    const involved=arr(tx.roster_ids).map(String).includes(team.id)||Object.values(tx.adds||{}).map(String).includes(team.id)||Object.values(tx.drops||{}).map(String).includes(team.id)||arr(tx.draft_picks).some(p=>[p.owner_id,p.previous_owner_id].map(String).includes(team.id));
    if(!involved)continue;total++;
-   const assets=[],adds=tx.adds||{},drops=tx.drops||{};
-   let invalid=false;
+   const assets=[],adds=tx.adds||{},drops=tx.drops||{},got=[],sent=[];
+   let invalid=false,score=0,observed=0,hasPick=false;
+   const list=(to,name)=>{(String(to)===team.id?got:sent).push(name);};
    for(const [id,dest] of Object.entries(adds)){
     const to=String(dest),from=String(drops[id]??"");
     if(to!==team.id&&from!==team.id)continue;
+    const name=playerName(id,players);list(to,name);
     if(!from||to===from){invalid=true;continue;}
-    assets.push({id:String(id),to,from,year:fromYear,week:tx.week,name:playerName(id,players)});
+    assets.push({id:String(id),to,from,year:fromYear,week:tx.week});
    }
-   for(const [id,from] of Object.entries(drops))if(String(from)===team.id&&adds[id]==null)invalid=true;
+   for(const [id,from] of Object.entries(drops))if(String(from)===team.id&&adds[id]==null){invalid=true;sent.push(playerName(id,players));}
    for(const pick of arr(tx.draft_picks)){
     const to=String(pick.owner_id),from=String(pick.previous_owner_id);
     if(to!==team.id&&from!==team.id)continue;
-    const recipient=c.byId.get(to)?.owner, resolved=recipient?resolvePickAsset(sorted,pick,recipient):null;
-    if(!resolved){invalid=true;continue;}
-    assets.push({id:resolved.id,to,from,year:resolved.year,week:resolved.year===fromYear?tx.week:0,name:playerName(resolved.id,players,resolved.metadata)});
+    hasPick=true;
+    const recipient=c.byId.get(to)?.owner,resolved=recipient?resolvePickAsset(sorted,pick,recipient):null;
+    const label=pick.season+" R"+pick.round+" pick";
+    if(!resolved){invalid=true;list(to,label);continue;}
+    list(to,playerName(resolved.id,players,resolved.metadata)+" ("+label+")");
+    assets.push({id:resolved.id,to,from,year:resolved.year,week:resolved.year===fromYear?tx.week:0});
    }
-   // Do not pretend unknown pick/FAAB value is zero.
-   if(arr(tx.waiver_budget).some(b=>[b.sender,b.receiver].map(String).includes(team.id)&&num(b.amount)!==0))invalid=true;
-   let score=0;const got=[],sent=[];
+   if(hasPick)draftDeals++;
+   for(const fee of arr(tx.waiver_budget))if([fee.sender,fee.receiver].map(String).includes(team.id)&&num(fee.amount)!==0){invalid=true;list(fee.receiver,"$"+num(fee.amount)+" FAAB");}
    for(const a of assets){
     const recipient=c.byId.get(a.to)?.owner;
     const prod=recipient?heldProduction(sorted,recipient,a.id,a.year,a.week):null;
     if(!prod){invalid=true;continue;}
-    if(a.to===team.id){score+=prod.score;got.push(a.name)}else{score-=prod.score;sent.push(a.name)}
+    observed++;
+    score+=(a.to===team.id?1:-1)*prod.score;
    }
-   if(invalid||!assets.length||!got.length||!sent.length){excluded++;continue;}
-   results.push({score,year:fromYear,week:tx.week,got,sent,id:tx.transaction_id||""});
+   if(!got.length||!sent.length||!assets.length||!observed){excluded++;continue;}
+   const record={score,year:fromYear,week:tx.week,got,sent,id:tx.transaction_id||"",partial:invalid};
+   if(invalid){excluded++;partial.push(record);}
+   else results.push(record);
   }
  }
- results.sort((a,b)=>b.score-a.score||a.year-b.year||a.week-b.week||String(a.id).localeCompare(String(b.id)));
- return {best:results[0]?.score>0?results[0]:null,worst:results.at(-1)?.score<0?results.at(-1):null,graded:results.length,total,excluded,seasons,wins:results.filter(r=>r.score>0).length,losses:results.filter(r=>r.score<0).length,net:results.reduce((sum,r)=>sum+r.score,0)};
+ const order=(a,b)=>b.score-a.score||a.year-b.year||a.week-b.week||String(a.id).localeCompare(String(b.id));
+ results.sort(order);partial.sort(order);
+ // Show incomplete deals only as explicitly provisional player-return highlights.
+ const best=results[0]?.score>0?results[0]:null,worst=results.at(-1)?.score<0?results.at(-1):null;
+ const fallbackBest=partial[0]?.score>0?partial[0]:null,fallbackWorst=partial.at(-1)?.score<0?partial.at(-1):null;
+ const displayBest=best||fallbackBest||(!results.length&&partial.length>1?partial[0]:null);
+ const displayWorst=worst||fallbackWorst||(!results.length&&partial.length>1&&partial.at(-1)!==displayBest?partial.at(-1):null);
+ return {best,worst,displayBest,displayWorst,graded:results.length,total,excluded,seasons,draftDeals,wins:results.filter(r=>r.score>0).length,losses:results.filter(r=>r.score<0).length,net:results.reduce((sum,r)=>sum+r.score,0)};
 }
 function tradeReputation(stats){
  if(!stats.seasons)return {label:"History unavailable",style:"neutral"};
@@ -365,8 +378,9 @@ function tradeReputation(stats){
  if(stats.graded>=3&&stats.wins/stats.graded>=.70&&stats.net>0)return {label:"Master Fleecer",style:"gold"};
  if(stats.graded>=3&&stats.losses/stats.graded>=.70&&stats.net<0)return {label:"Fleece Magnet",style:"warn"};
  if(rate<1.5)return {label:"Trade Minimalist",style:"neutral"};
+ if(rate>=3)return {label:"Wheel & Dealer",style:"glass"};
+ if(stats.draftDeals>=2&&stats.draftDeals/stats.total>=.5)return {label:"Pick Broker",style:"glass"};
  if(stats.graded<3)return {label:"Unproven Trader",style:"neutral"};
- if(rate>=4)return {label:"Wheel & Dealer",style:"glass"};
  if(stats.wins>stats.losses&&stats.net>0)return {label:"Savvy Trader",style:"green"};
  if(stats.losses>stats.wins&&stats.net<0)return {label:"Risk Taker",style:"warn"};
  return {label:"Fair Dealer",style:"glass"};
@@ -534,7 +548,7 @@ function repBadge(reputation){return '<span class="tc-reputation tc-rep-'+reputa
 function tierMarkup(contexts){
  const rows=franchiseTiers(contexts).map(t=>({...t,reputation:tradeReputation(ownerTradeGrades(contexts,t.owner,state.players))}));
  if(!rows.length)return "";
- return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise tiers</h2><p>Career record &amp; playoff results</p></div></div><div class="tc-tier-board tc-glass">'+tierNames.map((name,i)=>'<div class="tc-tier tc-tier-'+i+'"><div class="tc-tier-label">'+esc(name)+'</div><div class="tc-tier-teams">'+(rows.filter(t=>t.tier===i).map(t=>'<div class="tc-tier-team"><span class="tc-tier-rank">#'+t.rank+'</span>'+avatar(t)+'<div class="tc-tier-name"><strong>'+esc(t.name)+'</strong>'+repBadge(t.reputation)+'</div></div>').join("")||'<span class="tc-sub">—</span>')+'</div></div>').join("")+'</div></section>';
+ return '<section class="tc-section"><div class="tc-heading"><div><h2>Franchise tiers</h2><p>Career record &amp; playoff results</p></div></div><div class="tc-tier-board tc-glass">'+tierNames.map((name,i)=>'<div class="tc-tier tc-tier-'+i+'"><div class="tc-tier-label">'+esc(name)+'</div><div class="tc-tier-teams">'+(rows.filter(t=>t.tier===i).map(t=>'<button type="button" class="tc-tier-team" data-owner="'+esc(t.owner)+'" aria-label="View '+esc(t.name)+' trophy case"><span class="tc-tier-rank">#'+t.rank+'</span>'+avatar(t)+'<span class="tc-tier-name"><strong>'+esc(t.name)+'</strong>'+repBadge(t.reputation)+'</span></button>').join("")||'<span class="tc-sub">—</span>')+'</div></div>').join("")+'</div></section>';
 }
 function syncOwnerSelect(g){
  const controls=$("ownerControl");controls.hidden=state.mode!=="owner"||!g;
@@ -551,9 +565,9 @@ function syncOwnerSelect(g){
 function highlightsMarkup(contexts,id,trade){
  const draft=ownerDraftGrades(contexts,id,state.players);
  const signed=n=>(n>0?"+":"")+fixed(n);
- const tcard=(type,t)=>'<article class="tc-highlight tc-glass '+(type==="bestTrade"?"positive":"negative")+'"><div class="tc-highlight-title">'+icon(type)+'<strong>'+titles[type][0]+'</strong></div>'+(t?'<div class="tc-highlight-assets"><div><span>Received</span><strong>'+esc(t.got.join(", "))+'</strong></div><div><span>Sent</span><strong>'+esc(t.sent.join(", "))+'</strong></div></div><div class="tc-highlight-bottom"><strong>'+signed(t.score)+' pts</strong><span>'+t.year+' · Week '+t.week+'</span></div>':'<div class="tc-highlight-empty">No '+(type==="bestTrade"?"positive":"negative")+' graded trade</div>')+'</article>';
+ const tcard=(type,t)=>'<article class="tc-highlight tc-glass '+((t?t.score>=0:type==="bestTrade")?"positive":"negative")+'"><div class="tc-highlight-title">'+icon(type)+'<strong>'+titles[type][0]+'</strong>'+(t?.partial?'<span class="tc-highlight-pending">Provisional</span>':'')+'</div>'+(t?'<div class="tc-highlight-assets"><div><span>Received</span><strong>'+esc(t.got.join(", "))+'</strong></div><div><span>Sent</span><strong>'+esc(t.sent.join(", "))+'</strong></div></div><div class="tc-highlight-bottom"><strong>'+signed(t.score)+(t.partial?' observed pts':' pts')+'</strong><span>'+t.year+' · Week '+t.week+(t.partial?' · Picks/assets ungraded':'')+'</span></div>':'<div class="tc-highlight-empty">No '+((t?t.score>=0:type==="bestTrade")?"positive":"negative")+' graded trade</div>')+'</article>';
  const dcard=(type,d)=>'<article class="tc-highlight tc-glass '+(type==="bestPick"?"positive":"negative")+'"><div class="tc-highlight-title">'+icon(type)+'<strong>'+titles[type][0]+'</strong></div>'+(d?'<div class="tc-highlight-player">'+avatar({},d.playerId)+'<div><strong>'+esc(d.name)+'</strong><span>'+d.year+' · Pick '+d.pick+'</span></div></div><div class="tc-highlight-bottom"><strong>'+signed(d.score)+' pts/yr</strong><span>vs. nearby picks</span></div>':'<div class="tc-highlight-empty">No '+(type==="bestPick"?"positive":"negative")+' graded pick</div>')+'</article>';
- return '<section class="tc-section"><div class="tc-heading"><div><h2>Career highlights</h2><p>'+trade.graded+' graded trades · '+draft.graded+' graded draft picks'+(trade.excluded?' · '+trade.excluded+' trades ungraded':'')+'</p></div></div><div class="tc-highlights">'+tcard("bestTrade",trade.best)+tcard("worstTrade",trade.worst)+dcard("bestPick",draft.best)+dcard("worstPick",draft.worst)+'</div></section>';
+ return '<section class="tc-section"><div class="tc-heading"><div><h2>Career highlights</h2><p>'+trade.graded+' graded trades · '+draft.graded+' graded draft picks'+(trade.excluded?' · '+trade.excluded+' trades ungraded':'')+'</p></div></div><div class="tc-highlights">'+tcard("bestTrade",trade.displayBest)+tcard("worstTrade",trade.displayWorst)+dcard("bestPick",draft.best)+dcard("worstPick",draft.worst)+'</div></section>';
 }
 function ownerMarkup(g){
  if(!g)return '<div class="tc-empty">No league selected.</div>';
@@ -682,7 +696,7 @@ $("leagueTab").addEventListener("click",()=>mode("league"));
 $("ownerTab").addEventListener("click",()=>mode("owner"));
 select.addEventListener("change",()=>{if(dialog.open)dialog.close();state.groupId=select.value;state.ownerId=null;render();loadView()});
 ownerSelect.addEventListener("change",()=>{state.ownerId=ownerSelect.value;render()});
-content.addEventListener("click",e=>{const button=e.target.closest("button[data-leader]");if(button)openRankDialog(button.dataset.leader)});
+content.addEventListener("click",e=>{const button=e.target.closest("button[data-leader]");if(button){openRankDialog(button.dataset.leader);return;}const ownerButton=e.target.closest("button[data-owner]");if(ownerButton){state.ownerId=ownerButton.dataset.owner;mode("owner");}});
 $("trophyRankClose").addEventListener("click",()=>dialog.close());
 rankSwitch.addEventListener("click",e=>{const button=e.target.closest("button[data-scope]");if(!button||!rankingSelection)return;rankingSelection.all=button.dataset.scope==="all";rankList.scrollTop=0;renderRankDialog()});
 dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
