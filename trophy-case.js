@@ -490,7 +490,7 @@ $("trophyRankClose").addEventListener("click",()=>dialog.close());
 rankSwitch.addEventListener("click",e=>{const button=e.target.closest("button[data-scope]");if(!button||!rankingSelection)return;rankingSelection.all=button.dataset.scope==="all";rankList.scrollTop=0;renderRankDialog()});
 dialog.addEventListener("click",e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
 dialog.addEventListener("close",()=>{const type=rankingSelection?.type;rankingSelection=null;content.querySelector('button[data-leader="'+type+'"]')?.focus({preventScroll:true})});
-content.addEventListener("error",e=>{const t=e.target;if(t?.tagName==="IMG"){const parent=t.parentElement;if(parent)parent.textContent=t.dataset.fallback||"?"}},true);
+for(const container of [content,dialog])container.addEventListener("error",e=>{const t=e.target;if(t?.tagName==="IMG"){const parent=t.parentElement;if(parent)parent.textContent=t.dataset.fallback||"?"}},true);
 const query=new URLSearchParams(location.search);try{username.value=query.get("username")||localStorage.getItem("fantasyTrophyUsername")||username.value}catch(e){}
 if(query.get("view")==="owner"){state.mode="owner";$("leagueTab").setAttribute("aria-pressed","false");$("ownerTab").setAttribute("aria-pressed","true")}
 initLoad();
