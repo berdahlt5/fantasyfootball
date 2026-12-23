@@ -7,7 +7,7 @@
 <title>Fantasy Assistant · Owner Suite</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('fantasyUiTheme')||'light'}catch(e){}</script>
 <link rel="stylesheet" href="./app-shell.css">
-<link rel="stylesheet" href="./trophy-case.css?v=19">
+<link rel="stylesheet" href="./trophy-case.css?v=22">
 </head>
 <body class="trophy-page" data-clubhouse-page="suite">
 <main class="shell">
@@ -32,6 +32,7 @@
 <p><strong>Hall of Fame:</strong> two championships, or one title across at least three completed postseasons with a career win rate of at least 65% and at least two completed playoff appearances. Pro Bowl: a championship, or at least two playoff appearances in two-thirds of completed regular seasons and either a 55% career win rate or a top-three playoff finish. Other tiers use career win rate and playoff performance (65% / 35%); Average at 43%, Practice Squad at 30%, below that Pee Wee League. Teams with no completed regular season are unranked. Within each tier, teams are ordered by playoff appearances, then all-time regular-season win percentage (ties count as half a win), championships, career playoff-weighted score, and total points.</p>
 <p><strong>Trade reputation:</strong> each completed trade is classified as a fleece (W), neutral (N), fleeced (L), or pending. Player returns use actual starter points above the lower-quartile starter at their position, while held. Future picks use median first-season value of comparable draft rounds from available league history, when enough data exists; these deals are provisional. A fleece needs at least 15 points and 15% of combined modeled value in one direction. Two or more wins/losses that lead or tie the neutral tally earn Master Fleecer/Fleece Magnet, provided they outnumber the opposite outcomes. An equal win/loss tally is Average. Stingy requires no trades or at most one trade per season and low activity relative to other current league owners.</p>
 <p><strong>Face of the Franchise:</strong> the currently rostered skill player with the most cumulative regular-season starter points for this owner, including played weeks of an ongoing season. PPG is points per fantasy start. Bench points, kickers and defenses are excluded. No designation when weekly history or player metadata is incomplete.</p>
+<p><strong>Franchise rival:</strong> the highest-scoring active opponent across recorded head-to-head history. Each regular-season game is worth 1 rivalry point; playoff elimination games 4, championships 6, and playoff placement games 2. Add 1 per game decided by 10 points or fewer, plus up to 2 for an evenly split series. At least two meetings or one completed playoff matchup are required. Consolation brackets are excluded. The card shows the combined head-to-head record from that owner’s perspective. Rival selections can be asymmetric.</p>
 <p><strong>Trade preference:</strong> 60% or more of received assets are picks or players; otherwise Mixed. No trades = no preference.</p>
 <p><strong>Franchise direction:</strong> latest played season's record, points-for rank and playoff status. Contender: both scoring and record in playoff range (or qualified and scoring in range); Borderline: one in range, qualified, or both just outside; otherwise Rebuilding. This is a results-based estimate, not a judgment of owner intent or a roster projection.</p>
 <p><strong>Timeline:</strong> every skill-player rookie/supplemental draft pick, grouped by draft; startup drafts, kickers and defenses are excluded. One or two exceptional waiver/free-agent additions per season are recognized for starter production across continuous ownership, including future-season breakouts, or involvement in a first-round-pick trade or a major trade with at least 100 net starter points. All recorded playoff losses are shown, with close losses within 5 points highlighted. Dates reflect available transaction and draft timestamps; results use fantasy weeks.</p>
@@ -57,6 +58,6 @@
  <div id="franchiseTimelineContent" class="tc-rank-list tc-timeline-content" tabindex="0"></div>
 </dialog>
 <script src="./app-shell.js?v=clubhouse3"></script>
-<script src="./trophy-case.js?v=20"></script>
+<script src="./trophy-case.js?v=22"></script>
 </body>
 </html>

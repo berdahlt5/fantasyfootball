@@ -430,3 +430,17 @@ html[data-theme=dark] .tc-profile-stat{background:#131e344a;border-color:#9aa7d5
 .tc-profile-timeline{padding:18px 22px}
 .tc-profile-timeline .tc-timeline-legend{margin:0 0 22px}
 @media(max-width:680px){.tc-profile-hero{padding:16px}.tc-profile-top{gap:13px}.tc-profile-identity{gap:10px}.tc-profile-identity>.tc-avatar{width:62px;height:62px;flex-basis:62px;border-radius:16px}.tc-profile-feature{flex:1 1 100%;grid-template-columns:1fr}.tc-profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-profile-stat{padding:10px}.tc-profile-stat strong{font-size:1.1rem}.tc-profile-transactions{padding:15px}.tc-tx-row{grid-template-columns:1fr;gap:8px}.tc-tx-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.tc-tx-extra:empty{display:none}.tc-tx-assets{grid-template-columns:58px minmax(0,1fr)}.tc-profile-filters label{flex:1 1 125px}}
+
+/* Rival franchise: compact opponent frame alongside the franchise face. */
+.tc-franchise-rival{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 9px;border:1px solid #bf969666;border-radius:11px;background:linear-gradient(136deg,#ffffff65,#e5bbca2b 64%,#b8adf235);box-shadow:inset 0 1px 0 #ffffff66;text-decoration:none;color:var(--app-heading)}
+html[data-theme=dark] .tc-franchise-rival{background:linear-gradient(135deg,#3e2e48aa,#4932488a 65%,#27385888);border-color:#bc8e9c51;box-shadow:inset 0 1px 0 #ffffff14}
+.tc-franchise-rival:hover,.tc-franchise-rival:focus-visible{border-color:#b482b3c5;box-shadow:inset 0 1px 0 #ffffff66,0 3px 12px #8471ae24}
+.tc-franchise-rival .tc-avatar{width:43px;height:43px;flex:0 0 43px;border-radius:10px;border-color:#ba989b73;background:linear-gradient(135deg,#f9e1ea5c,#e1d6fa6b);overflow:hidden}
+.tc-rival-copy{display:flex;flex-direction:column;min-width:0;gap:3px;flex:1}
+.tc-franchise-rival .tc-kicker{font-size:.58rem;line-height:1.2;letter-spacing:.05em}
+.tc-franchise-rival strong{font-size:.85rem;color:var(--app-heading);line-height:1.15;overflow-wrap:anywhere}
+.tc-franchise-rival small{color:var(--app-muted);font-size:.66rem;line-height:1.3;font-variant-numeric:tabular-nums}
+.tc-rival-arrow{font-size:1.1rem;font-weight:800;color:var(--app-muted)}
+.tc-rival-empty{flex-direction:column;align-items:flex-start;justify-content:center;min-height:61px}
+.tc-profile-feature .tc-franchise-rival{padding:10px 12px}
+.tc-profile-feature .tc-franchise-rival .tc-avatar{width:52px;height:52px;flex-basis:52px}
