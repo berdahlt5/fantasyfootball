@@ -346,3 +346,5 @@ html[data-theme="dark"] .tc-sentiment-negative{--tc-event-color:#f48797}
 .tc-timeline-legend{display:flex;align-items:center;flex-wrap:wrap;gap:7px 16px;margin-top:10px;font-size:.72rem;color:var(--app-muted);font-weight:700}
 .tc-timeline-legend span{display:inline-flex;align-items:center;gap:6px}
 .tc-timeline-legend i{width:9px;height:9px;border-radius:50%;background:var(--tc-event-color);display:inline-block;flex:0 0 9px}
+
+.tc-event-draft p{white-space:pre-line;line-height:1.55}
