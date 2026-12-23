@@ -296,8 +296,8 @@ function franchiseTiers(contexts){
  const scored=[...rows.values()].map(t=>{
   const win=t.games?(t.w+.5*t.t)/t.games:0,score=t.post.length ? .65*win+.35*average(t.post) : win;
   const tier=!t.games?null:t.titles>=2||(t.titles>=1&&t.post.length>=3&&win>=.65&&t.post.filter(p=>p>0).length>=2)?0:t.titles>=1||(t.playoffAppearances>=2&&t.playoffAppearances/Math.max(1,t.seasons)>=2/3&&(win>=.55||t.deepRuns>=1))?1:score>=.43||win>=.43?2:score>=.30||win>=.30?3:4;
-  return {...t,score,tier};
- }).sort((a,b)=>(a.tier??5)-(b.tier??5)||b.score-a.score||b.titles-a.titles||b.w-a.w||a.name.localeCompare(b.name));
+  return {...t,score,tier,careerWinRate:win};
+ }).sort((a,b)=>(a.tier??5)-(b.tier??5)||b.playoffAppearances-a.playoffAppearances||b.careerWinRate-a.careerWinRate||b.titles-a.titles||b.score-a.score||b.pf-a.pf||a.name.localeCompare(b.name));
  return scored.map((t,i)=>({...t,rank:i+1}));
 }
 function franchiseDirections(contexts){
