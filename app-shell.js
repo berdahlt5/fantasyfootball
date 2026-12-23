@@ -3,7 +3,7 @@
 
   const APP_NAME = "Fantasy Assistant";
   const BETA_PAGES = new Set(["crunchtime.html","waiver-wire-agent.html","lineup-assistant.html"]);
-  const betaBadge = '<span class="app-beta-badge">BETA</span>';
+  const betaBadge = ' <span class="app-beta-badge">BETA</span>';
   const KEYS = {
     theme: "fantasyUiTheme",
     favoriteTeam: "fantasyFavoriteTeam",

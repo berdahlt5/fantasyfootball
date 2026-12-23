@@ -653,7 +653,7 @@ function franchiseTransactions(contexts,owner,players={}){
    const timing=transactionTiming(tx,year);
    const cost=tx.settings?.waiver_bid;
    const partners=trade?arr(tx.roster_ids).map(id=>c.byId.get(String(id))).filter(t=>t&&t.id!==team.id).map(t=>t.name):[];
-   rows.push({key,year,type:trade?"trade":"waiver",label:trade?"Trade":tx.type==="waiver"?"Waiver":"Free agent",received,sent,partners,cost:!trade&&cost!=null&&Number.isFinite(Number(cost))?num(cost):null,...timing});
+   rows.push({key,year,...timing,type:trade?"trade":"waiver",label:trade?"Trade":tx.type==="waiver"?"Waiver":"Free agent",received,sent,partners,cost:!trade&&cost!=null&&Number.isFinite(Number(cost))?num(cost):null});
   }
   for(const {draft,picks} of arr(c.drafts)){
    const rookie=isRookieDraft(c,draft,picks);
@@ -1100,7 +1100,7 @@ function profileTransactionsList(rows){
  const filtered=rows.filter(r=>(profileView.type==="all"||r.type===profileView.type)&&(profileView.year==="all"||String(r.year)===profileView.year));
  const visible=filtered.slice(0,profileView.limit);
  const list=visible.map(r=>{
-  const dates=[String(r.year),r.type==="draft"?r.date||"Draft":r.label==="Trade"||r.type==="waiver"?r.timestamp?dateLabel(r.timestamp):r.week?"Week "+r.week:"Offseason":""];
+  const dates=[String(r.year),r.type==="draft"?r.date||"Draft":r.timestamp?dateLabel(r.timestamp):r.week?"Week "+r.week:"Offseason"];
   const added=r.type==="draft"?"Selected":r.type==="trade"?"Received":"Added",removed=r.type==="trade"?"Sent":"Dropped";
   const received=r.received.length?'<div class="tc-tx-assets"><span>'+added+'</span><strong>'+esc(r.received.join(" · "))+'</strong></div>':'';
   const sent=r.sent.length?'<div class="tc-tx-assets"><span>'+removed+'</span><strong>'+esc(r.sent.join(" · "))+'</strong></div>':'';
