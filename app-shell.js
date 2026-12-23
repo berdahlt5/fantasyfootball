@@ -2,6 +2,8 @@
   "use strict";
 
   const APP_NAME = "Fantasy Assistant";
+  const BETA_PAGES = new Set(["crunchtime.html","waiver-wire-agent.html","lineup-assistant.html"]);
+  const betaBadge = '<span class="app-beta-badge">BETA</span>';
   const KEYS = {
     theme: "fantasyUiTheme",
     favoriteTeam: "fantasyFavoriteTeam",
@@ -92,13 +94,14 @@
       const label = document.createElement("div");
       label.className = "app-product-name";
       label.textContent = APP_NAME;
+      if (BETA_PAGES.has(currentPage())) label.insertAdjacentHTML("beforeend",betaBadge);
       brandCopy.insertBefore(label, heading);
     }
   }
 
   function currentPage() {
     const file = (location.pathname.split("/").pop() || "index.html").toLowerCase();
-    return file === "home.html" ? "index.html" : file;
+    return file === "home.html" ? "index.html" : file === "franchise-profile.html" ? "owner-suite.html" : file;
   }
 
   function link(href, label, page, current) {
@@ -112,9 +115,9 @@
     const status = actions.querySelector(".status-pill");
     if (status) status.remove();
     const current = currentPage();
-    const toolPages = [["schedule-tool.html","Game Day Hub"],["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
+    const toolPages = [["schedule-tool.html","Watch Planner"],["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
     const clubhousePages = [["trophy-case.html","Trophy Case"],["owner-suite.html","Owner Suite"]];
-    const menu = (label, pages) => `<details class="app-more"><summary class="${pages.some(([page])=>page===current)?"active":""}">${label}</summary><div class="app-more-menu">${pages.map(([page,name])=>`<a href="./${page}"${page===current?' aria-current="page"':''}>${name}</a>`).join("")}</div></details>`;
+    const menu = (label, pages) => `<details class="app-more"><summary class="${pages.some(([page])=>page===current)?"active":""}">${label}</summary><div class="app-more-menu">${pages.map(([page,name])=>`<a href="./${page}"${page===current?' aria-current="page"':''}>${name}${BETA_PAGES.has(page)?betaBadge:""}</a>`).join("")}</div></details>`;
     actions.innerHTML = `
       <nav class="app-nav" aria-label="Primary">
         ${link("index.html","Owner Dashboard","index.html",current)}
