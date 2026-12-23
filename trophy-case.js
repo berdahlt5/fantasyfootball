@@ -513,7 +513,7 @@ function tradeReputation(stats,leagueMedianRate=null){
  }
  pending+=Math.max(0,stats.total-deals.length);
  const rate=stats.total/stats.seasons,leagueRate=leagueMedianRate==null?2:leagueMedianRate;
- const label=win>=2&&win>even&&win>loss?"Master Fleecer":loss>=2&&loss>even&&loss>win?"Fleece Magnet":(!stats.total||(rate<=1&&rate<Math.max(.75,leagueRate*.65)))?"Stingy":"Average";
+ const label=win>=2&&win>=even&&win>loss?"Master Fleecer":loss>=2&&loss>=even&&loss>win?"Fleece Magnet":(!stats.total||(rate<=1&&rate<Math.max(.75,leagueRate*.65)))?"Stingy":"Average";
  const tally=win+" W · "+even+" N · "+loss+" L";
  const info=[tally,pending?pending+" pending":"",provisional?provisional+" provisional":""].filter(Boolean).join(" · ");
  return {label,style:label==="Master Fleecer"?"gold":label==="Fleece Magnet"?"warn":label==="Stingy"?"neutral":"glass",note:label==="Stingy"?("Below league trade activity · "+info):info,win,even,loss,pending,provisional};
@@ -780,7 +780,7 @@ function franchiseTimeline(contexts,owner,players={}){
    if(!got.length||!sent.length)continue;
    const grade=grades.results.find(r=>r.year===year&&r.id===tx.transaction_id),partial=grades.partial.find(r=>r.year===year&&r.id===tx.transaction_id);
    const magnitude=Math.abs((grade||partial)?.skillScore||0);
-   if(first||got.length+sent.length>=4||magnitude>=25)trades.push({tx,got,sent,grade,partial,priority:(first?100:0)+magnitude+got.length+sent.length});
+   if(first||got.length+sent.length>=4||magnitude>=25)trades.push({tx,got,sent,grade,partial,first,priority:(first?100:0)+magnitude+got.length+sent.length});
   }
   const majorTrades=trades.sort((a,b)=>b.priority-a.priority).slice(0,3);
   for(const x of majorTrades){
@@ -796,13 +796,13 @@ function franchiseTimeline(contexts,owner,players={}){
     // A pickup later included in a major trade counts even if it never started.
     const nextMove=transactions.slice(k+1).find(t=>String(t.drops?.[id])===team.id||String(t.adds?.[id])===team.id);
     const trade=nextMove?.type==="trade"&&String(nextMove.drops?.[id])===team.id?trades.find(x=>x.tx===nextMove):null;
-    const linked=!!trade&&majorTrades.includes(trade);
-    const laterBreakout=production.bySeason.some(s=>s.year>year&&s.starterPoints>=90&&s.starts>=5);
-    const impactful=(production.starterPoints>=90&&production.starts>=5)||(production.starterPoints>=70&&production.starts>=4&&production.peak>=25)||laterBreakout;
+    const linked=!!trade&&majorTrades.includes(trade)&&(trade.first||Math.abs((trade.grade||trade.partial)?.skillScore||0)>=100);
+    const laterBreakout=production.bySeason.some(s=>s.year>year&&s.starterPoints>=100&&s.starts>=5);
+    const impactful=(production.starterPoints>=100&&production.starts>=5)||(production.starterPoints>=85&&production.starts>=4&&production.peak>=30)||laterBreakout;
     if(!linked&&!impactful)continue;
     const faab=tx.settings?.waiver_bid;const cost=faab!=null&&Number.isFinite(Number(faab))?"$"+num(faab)+" FAAB":"";
     const stats=production.bySeason.length>1?production.bySeason.map(s=>s.year+": "+fixed(s.starterPoints)+" starter pts, "+s.starts+" starts"):production.observed?[fixed(production.starterPoints)+" starter pts",production.starts+" start"+(production.starts===1?"":"s")]:[];
-    const detail=[cost,...stats,trade?"Later included in a major trade":""].filter(Boolean).join(" · ");
+    const detail=[cost,...stats,linked?"Later included in a major trade":""].filter(Boolean).join(" · ");
     pickups.push({tx,id,detail,trade,linked,laterBreakout,production,sentiment:impactful?"positive":"neutral",priority:(linked?1000:0)+(laterBreakout?500:0)+production.starterPoints+production.peak+10*production.starts});
    }
   }
