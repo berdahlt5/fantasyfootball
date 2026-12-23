@@ -361,3 +361,7 @@ html[data-theme=dark] .tc-franchise-face{background:linear-gradient(135deg,#283b
 .tc-franchise-face-empty{flex-direction:column;align-items:flex-start;justify-content:center;min-height:64px}
 .tc-toilet-icon{display:grid;place-items:center;background:radial-gradient(ellipse,#b2a2ed25,transparent 72%)}
 .tc-toilet-icon img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #15183235)}
+
+/* Eight career leader cards in two equal desktop rows. */
+@media(min-width:1101px){.tc-career-leaders{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tc-draft-icon{display:grid;place-items:center}.tc-draft-icon img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #15183235)}
