@@ -115,12 +115,13 @@
     const status = actions.querySelector(".status-pill");
     if (status) status.remove();
     const current = currentPage();
-    const toolPages = [["schedule-tool.html","Watch Planner"],["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
+    const toolPages = [["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
     const clubhousePages = [["trophy-case.html","Trophy Case"],["owner-suite.html","Owner Suite"]];
     const menu = (label, pages) => `<details class="app-more"><summary class="${pages.some(([page])=>page===current)?"active":""}">${label}</summary><div class="app-more-menu">${pages.map(([page,name])=>`<a href="./${page}"${page===current?' aria-current="page"':''}>${name}${BETA_PAGES.has(page)?betaBadge:""}</a>`).join("")}</div></details>`;
     actions.innerHTML = `
       <nav class="app-nav" aria-label="Primary">
         ${link("index.html","Owner Dashboard","index.html",current)}
+        ${link("schedule-tool.html","Watch Planner","schedule-tool.html",current)}
         ${menu("Owner Tools",toolPages)}
         ${menu("League Clubhouse",clubhousePages)}
         <button class="app-nav-button app-settings-button" type="button" data-open-app-settings>Settings</button>
