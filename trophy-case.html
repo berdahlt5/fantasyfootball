@@ -7,7 +7,7 @@
 <title>Fantasy Assistant · Trophy Case</title>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('fantasyUiTheme')||'light'}catch(e){}</script>
 <link rel="stylesheet" href="./app-shell.css">
-<link rel="stylesheet" href="./trophy-case.css?v=22">
+<link rel="stylesheet" href="./trophy-case.css?v=24">
 </head>
 <body class="trophy-page">
 <main class="shell">
@@ -40,7 +40,8 @@
   <p><strong>Toilet Bowl:</strong> the last-place team that loses the final game in Sleeper's losers-advance Toilet Bowl. Only recorded final results in Toilet Bowl leagues are awarded; consolation winners are not included. Separate from positive awards.</p>
   <p><strong>Rookie of the Year:</strong> the NFL rookie with the most actual fantasy points scored in a starting lineup during the completed regular season, including players acquired through waivers or the startup draft. Bench, taxi and playoff production are excluded. Rookie status uses NFL player metadata and historical draft snapshots where available. A traded rookie’s total is combined across franchises, with the accolade credited to the team receiving the most starter points.</p>
   <p><strong>Best Rookie Draft Class:</strong> highest total regular-season fantasy points scored by a franchise's rookie draft selections in their draft year. Includes recorded bench points and production after a trade, rewarding selection rather than roster management. Ties favor points per pick, then best individual pick. Final at the end of the regular season; no startup drafts.</p>
-  <p><strong>Best Drafter:</strong> cumulative recorded regular-season fantasy points of original rookie selections from their draft year through all completed regular seasons, credited to the original selecting owner even if traded. Each player is credited once. The cumulative total is divided by the number of rookie selections (including selections with zero recorded points). Ties favor higher total points. Only available recorded league scoring is included.</p>
+  <p><strong>Best Drafter (season):</strong> highest regular-season points per rookie selection in that year’s rookie draft, including zero-point picks. Ties favor total points. Final after the regular season; startup drafts excluded.</p>
+  <p><strong>All-Time Best Drafter:</strong> cumulative recorded regular-season fantasy points of original rookie selections from their draft year through all completed regular seasons, credited to the original selecting owner even if traded. Each player is credited once. The cumulative total is divided by the number of rookie selections (including selections with zero recorded points). Ties favor higher total points. Only available recorded league scoring is included.</p>
   <p><strong>Most Improved:</strong> largest positive year-over-year change in regular-season win percentage, among returning managers. No award if no team improved or no prior season exists.</p>
   <p><strong>Tank Commander:</strong> lowest lineup efficiency only if below 75% after a completed regular season. Not a finding of intent; best-ball leagues are excluded.</p>
   <p><strong>Underperformer:</strong> any non-playoff team with top playoff-field scoring in regular-season points for (e.g. top six in a six-team playoff league). Only shown when the actual playoff field is known.</p>
@@ -64,6 +65,6 @@
  <div id="trophyRankList" class="tc-rank-list" tabindex="0" aria-label="Ranked results"></div>
 </dialog>
 <script src="./app-shell.js?v=clubhouse3"></script>
-<script src="./trophy-case.js?v=23"></script>
+<script src="./trophy-case.js?v=24"></script>
 </body>
 </html>

@@ -444,3 +444,27 @@ html[data-theme=dark] .tc-franchise-rival{background:linear-gradient(135deg,#3e2
 .tc-rival-empty{flex-direction:column;align-items:flex-start;justify-content:center;min-height:61px}
 .tc-profile-feature .tc-franchise-rival{padding:10px 12px}
 .tc-profile-feature .tc-franchise-rival .tc-avatar{width:52px;height:52px;flex-basis:52px}
+
+/* Franchise profile: meaningful rivalries, with game histories on demand. */
+.tc-rival-profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
+.tc-rival-profile{padding:14px;border-radius:16px;min-width:0;overflow:hidden}
+.tc-rival-profile-head{display:flex;align-items:center;gap:11px;color:var(--app-heading);text-decoration:none;margin-bottom:12px}
+.tc-rival-profile-head .tc-avatar{width:48px;height:48px;flex:0 0 48px;border-radius:12px}
+.tc-rival-profile-head>div{display:grid;gap:3px;min-width:0;flex:1}
+.tc-rival-profile-head strong{font-size:1rem;overflow-wrap:anywhere}
+.tc-rival-profile-head:hover strong{text-decoration:underline}
+.tc-rival-metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.tc-rival-metric{display:grid;gap:4px;padding:8px 10px;border:1px solid #bf969644;border-radius:9px;background:linear-gradient(135deg,#ffffff45,#b8adf219)}
+.tc-rival-metric span{font-size:.65rem;color:var(--app-muted)}
+.tc-rival-metric strong{font-size:1.05rem;font-variant-numeric:tabular-nums;color:var(--app-heading)}
+.tc-rival-history{margin-top:12px}
+.tc-rival-history summary{cursor:pointer;font-size:.79rem;font-weight:650;color:var(--app-heading);padding:7px 0}
+.tc-rival-history summary span{float:right;font-size:.7rem;color:var(--app-muted);font-weight:400}
+.tc-rival-table-wrap{width:100%;overflow-x:auto}
+.tc-rival-table{width:100%;border-collapse:collapse;text-align:left;font-size:.74rem;font-variant-numeric:tabular-nums}
+.tc-rival-table th,.tc-rival-table td{padding:7px 5px;border-bottom:1px solid #8e8aa32b;white-space:nowrap}
+.tc-rival-table th{color:var(--app-muted);font-weight:550;font-size:.66rem}
+.tc-rival-result{display:inline-block;min-width:21px;text-align:center;font-weight:800;border-radius:5px;padding:3px}
+.tc-rival-result.positive{color:#26714b;background:#62c9872d}.tc-rival-result.negative{color:#ad3f4c;background:#e76d782a}.tc-rival-result.neutral{color:var(--app-muted);background:#9192aa22}
+html[data-theme=dark] .tc-rival-metric{background:linear-gradient(135deg,#3e2e48aa,#27385888);border-color:#bc8e9c44}
+html[data-theme=dark] .tc-rival-result.positive{color:#9de6b1}html[data-theme=dark] .tc-rival-result.negative{color:#ff9aab}
