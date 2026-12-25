@@ -56,11 +56,7 @@
 
   function readSettings() {
     const savedTheme = safeGet(KEYS.theme, "light");
-    let favoriteTeam = safeGet(KEYS.favoriteTeam, "").toUpperCase();
-    if (!safeGet(KEYS.favoriteTeam, "")) {
-      favoriteTeam = "PHI";
-      safeSet(KEYS.favoriteTeam, favoriteTeam);
-    }
+    const favoriteTeam = safeGet(KEYS.favoriteTeam, "PHI").toUpperCase();
     let watchCount = Number(safeGet(KEYS.watchCount, "4"));
     if (!Number.isFinite(watchCount) || watchCount < 1 || watchCount > 6) watchCount = 4;
     return {
@@ -115,9 +111,9 @@
     const status = actions.querySelector(".status-pill");
     if (status) status.remove();
     const current = currentPage();
-    const toolPages = [["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
+    const toolPages = [["schedule-tool.html","Games to Watch"],["team-rankings.html","Rankings"],["crunchtime.html","Crunch Time"],["waiver-wire-agent.html","Waivers"],["lineup-assistant.html","Lineup Check"]];
     const clubhousePages = [["trophy-case.html","Trophy Case"],["owner-suite.html","Owner Suite"]];
-    const menu = (label, pages) => `<details class="app-more"><summary class="${pages.some(([page])=>page===current)?"active":""}">${label}</summary><div class="app-more-menu">${pages.map(([page,name])=>`<a href="./${page}"${page===current?' aria-current="page"':''}>${name}${BETA_PAGES.has(page)?betaBadge:""}</a>`).join("")}</div></details>`;
+    const menu = (label, pages) => `<details class="app-more"><summary class="${pages.some(([page])=>page===current && page!=="schedule-tool.html")?"active":""}">${label}</summary><div class="app-more-menu">${pages.map(([page,name])=>`<a href="./${page}"${page===current?' aria-current="page"':''}>${name}${BETA_PAGES.has(page)?betaBadge:""}</a>`).join("")}</div></details>`;
     actions.innerHTML = `
       <nav class="app-nav" aria-label="Primary">
         ${link("index.html","Owner Dashboard","index.html",current)}
@@ -127,6 +123,24 @@
         <button class="app-nav-button app-settings-button" type="button" data-open-app-settings>Settings</button>
       </nav>`;
     if (status) actions.appendChild(status);
+
+    // Resolve on activation too, since the dashboard fills the week asynchronously.
+    const watchLinks = actions.querySelectorAll('a[href="./schedule-tool.html"]');
+    function syncPlannerLinks() {
+      const context = new URLSearchParams(location.search);
+      const params = new URLSearchParams();
+      const username = document.querySelector("#username,#sleeperUsername,#trophyUsername")?.value.trim() || context.get("username");
+      const season = document.querySelector("#season,#seasonSelect")?.value || context.get("season");
+      const week = document.querySelector("#week,#weekSelect")?.value || context.get("week");
+      if (username) params.set("username", username);
+      if (/^\d{4}$/.test(season)) params.set("season", season);
+      if (Number(week) >= 1 && Number(week) <= 18) params.set("week", week);
+      watchLinks.forEach(a => { a.href = "./schedule-tool.html" + (params.size ? "?" + params : ""); });
+    }
+    syncPlannerLinks();
+    watchLinks.forEach(a => {
+      for (const event of ["focus","pointerdown","click"]) a.addEventListener(event,syncPlannerLinks);
+    });
   }
 
   function ensureSettingsDialog() {
@@ -236,13 +250,22 @@
     loadStyle("gameDayMatchupFootprintStyles","./gameday-matchup-footprint.css?v=20260913a");
     loadStyle("gameDayPulseDesktopFixStyles","./gameday-pulse-desktop-fix.css?v=20260914a");
 
-    loadScript("gameDayPlayerPulseScript","./gameday-player-pulse-windowed.js?v=20260914a");
-    loadScript("gameDayPulsePolishScript","./gameday-pulse-polish.js?v=20260913b");
-    loadScript("gameDayPulseActualScript","./gameday-pulse-actual.js?v=20260913b");
-    loadScript("gameDayPulseFinalRankingScript","./gameday-pulse-final-ranking.js?v=20260914a");
-    loadScript("gameDayEnhancementsScript","./game-day-enhancements.js?v=20260913c");
-    loadScript("gameDayHubDetailsScript","./gameday-hub-details.js?v=20260913a");
-    loadScript("gameDayWatchRelevanceScript","./gameday-watch-relevance-v2.js?v=20260913a");
+    // The game guide runs independently of the much larger cross-league pulse.
+    function loadPlayerPulse() {
+      loadScript("gameDayPlayerPulseScript","./gameday-player-pulse-windowed.js?v=20260914a");
+      loadScript("gameDayPulsePolishScript","./gameday-pulse-polish.js?v=20260913b");
+      loadScript("gameDayPulseActualScript","./gameday-pulse-actual.js?v=20261225");
+      loadScript("gameDayPulseFinalRankingScript","./gameday-pulse-final-ranking.js?v=20260914a");
+    }
+    if (document.getElementById("plannerViews")) {
+      window.addEventListener("planner-pulse-open",loadPlayerPulse,{once:true});
+    } else {
+      // Older cached schedule pages still need their original enhancements.
+      loadPlayerPulse();
+      loadScript("gameDayEnhancementsScript","./game-day-enhancements.js?v=20260913c");
+      loadScript("gameDayHubDetailsScript","./gameday-hub-details.js?v=20260913a");
+      loadScript("gameDayWatchRelevanceScript","./gameday-watch-relevance-v2.js?v=20260913a");
+    }
   }
 
   if (page === "crunchtime.html") {
