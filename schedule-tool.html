@@ -725,6 +725,7 @@
     #leagueChips{padding:10px 0}
     #watchBoard{grid-template-columns:minmax(0,1fr)!important}
     #watchBoard .window-ranked-game{padding-top:0!important;min-width:0}
+    #watchBoard .window-ranked-game:only-child{grid-column:1/-1}
     #watchBoard .watch-window-head{gap:5px;flex-wrap:wrap;padding:4px 0!important}
     #watchBoard .watch-card{display:flex;flex-direction:column;height:100%;min-width:0}
     #watchBoard .watch-card-main{flex:1;min-width:0}
@@ -1038,19 +1039,14 @@
       { bg: "rgba(231,242,225,.9)", border: "rgba(231,242,225,.95)", text: "#2E2823" }
     ];
 
+    const kickoffFormat = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", weekday: "short", month: "short",
+      day: "numeric", hour: "numeric", minute: "2-digit"
+    });
+
     function formatKickoffLabel(date, fallback = "TBD") {
-      if (!date) return fallback || "TBD";
-      try {
-        return new Intl.DateTimeFormat(undefined, {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit"
-        }).format(new Date(date));
-      } catch (error) {
-        return fallback || "TBD";
-      }
+      const timestamp = Date.parse(date);
+      return Number.isFinite(timestamp) ? kickoffFormat.format(timestamp) + " ET" : fallback || "TBD";
     }
 
     function buildKickoffColorMap(gameRows) {
@@ -2165,6 +2161,7 @@
         score: completed ? -100 : score, completed, favorite, must, crunch, myAll, oppAll,
         uniqueCount, slots: all.length, projected,
         leagues: new Set(all.map(item => item.leagueId)).size,
+        hasBestBall: all.some(item => item.isBestBall),
         eligible: !completed && state.selectedLeagueIds.size > 0 && (uniqueCount > 0 || favorite)
       };
     }
@@ -2371,7 +2368,7 @@
       const label = (n,word) => `${n} ${word}${n === 1 ? "" : "s"}`;
       const logo = team => /^https:\/\//.test(team.logo)
         ? `<img src="${escapeHtml(team.logo)}" alt="" width="28" height="28" loading="lazy" onerror="this.remove()">` : "";
-      const slotLabel = els.scope.value === "starter" ? "lineup spot" : "roster spot";
+      const slotLabel = els.scope.value === "starter" && !a.hasBestBall ? "lineup spot" : "roster spot";
       return `<article class="game-card watch-card${a.completed ? " past-game final-card" : ""}" data-game="${escapeHtml(game.id)}">
         <div class="watch-card-main">
           <div class="watch-card-top">
